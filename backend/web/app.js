@@ -287,10 +287,10 @@ $('#btnDedupeCheck').addEventListener('click', async () => {
       <div class="stat-row"><span>可导入（唯一）</span><b class="ok">${d.unique}</b></div>
       <div class="stat-row"><span>重复</span><b class="warn">${d.duplicates}</b></div>
       <div class="stat-row"><span>· 设备已有号码</span><b>${r.dup_phone_device || 0}</b></div>
-      <div class="stat-row"><span>· 设备已有姓名</span><b>${r.dup_name_device || 0}</b></div>
       <div class="stat-row"><span>· 历史号码</span><b>${r.dup_phone_history || 0}</b></div>
-      <div class="stat-row"><span>· 历史姓名</span><b>${r.dup_name_history || 0}</b></div>
-      <div class="stat-row"><span>· 本批内部</span><b>${r.dup_in_batch || 0}</b></div>
+      <div class="stat-row"><span>· 本批内部同号</span><b>${r.dup_in_batch || 0}</b></div>
+      <div class="stat-row"><span>· 同名+同号</span><b>${r.dup_name_and_phone || 0}</b></div>
+      <div class="stat-row"><span>同名但号码不同（已保留）</span><b class="ok">${r.kept_same_name_only || 0}</b></div>
       <div class="stat-row"><span>设备现有联系人</span><b>${(d.device || {}).persons || 0}</b></div>`;
     toast(`查重完成：可导入 ${d.unique} 条`, 'ok');
     logLine('info', `查重：总数 ${d.total}，唯一 ${d.unique}，重复 ${d.duplicates}`);
