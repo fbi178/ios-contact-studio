@@ -40,7 +40,7 @@ from pydantic import BaseModel, Field
 from . import generator as G
 from . import qrgen
 from . import vcard as V
-from .abdb import AddressBookDB
+from .abdb import AddressBookDB, phone_keys
 from .countries import CONTINENTS, all_countries, group_by_continent
 from .device import DeviceManager, DeviceError, AGENT_BUNDLE_ID, TASK_DIR
 from .segment_sampler import COUNTRY_META
@@ -147,18 +147,64 @@ def _resolve_contacts(req) -> list[dict]:
 
 
 def _device_snapshot(udid: str | None = None) -> tuple[set[str], set[str], dict]:
-    """备份一次设备通讯录并返回 (号码键集合, 姓名集合, 统计)。"""
-    work = store.work_dir()
+    """读取设备通讯录，返回 (号码键集合, 姓名集合, 统计)。
+
+    同样遵循 Agent 优先：Agent 快且稳，MobileBackup2 在 iOS 16.x 会超时。
+    """
     log("info", "正在读取设备通讯录…")
-    db_path = device.backup_contacts(work, udid=udid)
+
+    # ---- 1) Agent 优先 ----
+    info = device.ping_agent(udid)
+    if info and info.get("ok"):
+        try:
+            dump = device.agent_request("GET", "/contacts", timeout=300, udid=udid)
+            raw = dump.get("contacts")
+            if isinstance(raw, list):
+                phone_idx: set[str] = set()
+                names: set[str] = set()
+                nphones = 0
+                for c in raw:
+                    for p in (c.get("phones") or []):
+                        nphones += 1
+                        phone_idx |= phone_keys(p)
+                    first = (c.get("first") or "")
+                    last = (c.get("last") or "")
+                    disp = (c.get("display") or "")
+                    org = (c.get("organization") or "")
+                    for cand in (disp, first + last, last + first, org):
+                        cand = (cand or "").strip().lower()
+                        if cand:
+                            names.add(cand)
+                stats = {
+                    "persons": len(raw),
+                    "phones": nphones,
+                    "emails": sum(1 for c in raw if c.get("emails")),
+                    "source": "agent",
+                }
+                log("info", f"设备通讯录（Agent）：{stats['persons']} 位 / "
+                            f"{stats['phones']} 个号码")
+                return phone_idx, names, stats
+        except Exception as e:
+            log("warn", f"Agent 读取失败，退回备份: {e}")
+
+    # ---- 2) MobileBackup2 兜底 ----
+    work = store.work_dir()
+    try:
+        db_path = device.backup_contacts(work, udid=udid)
+    except Exception as e:
+        log("warn", f"MobileBackup2 不可用: {e}")
+        return set(), set(), {"persons": 0, "phones": 0, "emails": 0,
+                              "source": "none"}
     if not db_path:
         log("warn", "未取到通讯录数据库，按空通讯录处理")
-        return set(), set(), {"persons": 0, "phones": 0, "emails": 0}
+        return set(), set(), {"persons": 0, "phones": 0, "emails": 0,
+                              "source": "none"}
     with AddressBookDB(db_path) as ab:
         stats = ab.stats()
         idx = ab.phone_index()
         names = {n for n in ab.name_set() if n}
-    log("info", f"设备通讯录：{stats['persons']} 位联系人 / {stats['phones']} 个号码")
+    stats["source"] = "backup2"
+    log("info", f"设备通讯录（备份）：{stats['persons']} 位 / {stats['phones']} 个号码")
     return set(idx.keys()), names, stats
 
 
@@ -301,38 +347,123 @@ def dedupe(req: DedupeReq):
     }
 
 
+def _agent_export(udid: str | None = None) -> list[dict] | None:
+    """经 Agent 通道导出全部联系人。
+
+    这是首选方案：
+      · 实测 0.12 秒返回 745 条
+      · 数据天然带 phones/emails/organization/note，无需解析数据库
+      · 不受 MobileBackup2 在部分 iOS 版本上连接被中断的影响
+
+    Agent 未运行时返回 None，由调用方决定是否退回 MobileBackup2。
+    """
+    info = device.ping_agent(udid)
+    if not info or not info.get("ok"):
+        return None
+    try:
+        dump = device.agent_request("GET", "/contacts", timeout=300, udid=udid)
+    except Exception as e:
+        log("warn", f"Agent 导出失败: {e}")
+        return None
+    raw = dump.get("contacts")
+    if not isinstance(raw, list):
+        return None
+    return raw
+
+
+def _agent_contacts_to_records(raw: list[dict]) -> list[dict]:
+    """把 Agent 返回结构转成本项目的 contact 字典。"""
+    out = []
+    for c in raw:
+        phones = c.get("phones") or []
+        emails = c.get("emails") or []
+        ph = phones[0] if phones else ""
+        extra = phones[1] if len(phones) > 1 else ""
+        out.append({
+            # 主号码放 phone_raw，副号码放 national，与 vCard 生成保持一致
+            "uid": "",
+            "first_name": c.get("first") or "",
+            "last_name": c.get("last") or "",
+            "display_name": c.get("display") or "",
+            "region": "",
+            "country_code": "",
+            "national": extra or ph,
+            "e164": ph,
+            "international": extra or ph,
+            "phone_raw": ph,
+            "email": emails[0] if emails else "",
+            "company": c.get("organization") or "",
+            "title": "",
+            "note": c.get("note") or "",
+            "record_id": c.get("record_id"),
+        })
+    return out
+
+
 @app.post("/api/backup")
 def backup_device(udid: str | None = None):
-    try:
-        dev_p, dev_n, stats = _device_snapshot(udid)
-    except Exception as e:
-        raise HTTPException(500, f"备份失败: {e}")
-    work = store.work_dir()
-    db_path = device.backup_contacts(work, udid=udid)
-    if not db_path:
-        raise HTTPException(500, "未取到通讯录数据库")
-    with AddressBookDB(db_path) as ab:
-        rows = ab.list_contacts()
-    enriched = []
-    for r in rows:
-        ph = r["phones"][0] if r["phones"] else ""
-        extra = r["phones"][1] if len(r["phones"]) > 1 else ""
-        d = {
-            "uid": "", "first_name": r["first"], "last_name": r["last"],
-            "display_name": r["name"], "region": "", "country_code": "",
-            "national": extra or ph, "e164": ph, "international": ph,
-            "phone_raw": ph, "email": r["emails"][0] if r["emails"] else "",
-            "company": r["organization"], "title": "", "note": r["note"],
-        }
-        enr = extra if extra else ph
-        text = V.contact_to_vcard(_dict_to_contact({**d, "phone_raw": enr, "e164": enr}))
-        enriched.append({"contact": d, "vcard": text})
-    contacts = [e["contact"] for e in enriched]
-    vcf = "\r\n".join(e["vcard"] for e in enriched) + "\r\n" if enriched else ""
+    """备份设备通讯录。
+
+    策略：**Agent 优先，MobileBackup2 兜底。**
+    原因：MobileBackup2 在 iOS 16.x 上实测会在 90 秒后抛
+    ConnectionTerminatedError，而 Agent 通道 0.12 秒就能取回全量数据。
+    """
+    contacts: list[dict] = []
+    source = ""
+
+    raw = _agent_export(udid)
+    if raw is not None:
+        contacts = _agent_contacts_to_records(raw)
+        source = "agent"
+        log("info", f"经 Agent 备份 {len(contacts)} 条")
+    else:
+        log("warn", "Agent 不可用，退回 MobileBackup2")
+        work = store.work_dir()
+        try:
+            db_path = device.backup_contacts(work, udid=udid)
+        except Exception as e:
+            raise HTTPException(
+                500,
+                f"备份失败：Agent 未运行，且 MobileBackup2 不可用（{e}）。"
+                f"请先在 iPhone 上打开「通讯录工坊」App。",
+            )
+        if not db_path:
+            raise HTTPException(
+                500,
+                "备份失败：Agent 未运行，且未取到通讯录数据库。"
+                "请先在 iPhone 上打开「通讯录工坊」App。",
+            )
+        with AddressBookDB(db_path) as ab:
+            rows = ab.list_contacts()
+        for r in rows:
+            ph = r["phones"][0] if r["phones"] else ""
+            extra = r["phones"][1] if len(r["phones"]) > 1 else ""
+            contacts.append({
+                "uid": "", "first_name": r["first"], "last_name": r["last"],
+                "display_name": r["name"], "region": "", "country_code": "",
+                "national": extra or ph, "e164": ph, "international": ph,
+                "phone_raw": ph, "email": r["emails"][0] if r["emails"] else "",
+                "company": r["organization"], "title": "", "note": r["note"],
+            })
+        source = "backup2"
+
+    # 生成 vCard
+    blocks = []
+    for c in contacts:
+        blocks.append(V.contact_to_vcard(_dict_to_contact(c)))
+    vcf = "\r\n".join(blocks) + "\r\n" if blocks else ""
+
+    stats = {
+        "persons": len(contacts),
+        "phones": sum(1 for c in contacts if c.get("phone_raw")),
+        "emails": sum(1 for c in contacts if c.get("email")),
+        "companies": sum(1 for c in contacts if c.get("company")),
+        "source": source,
+    }
     rec = store.save_backup(contacts, vcf, tag="device")
-    log("info", f"已备份设备通讯录 {len(contacts)} 条 -> {rec['id']}")
+    log("info", f"已备份设备通讯录 {len(contacts)} 条（来源 {source}）-> {rec['id']}")
     return {"backup_id": rec["id"], "count": len(contacts), "stats": stats,
-            "vcf": rec["vcf"], "contacts": contacts}
+            "vcf": rec["vcf"], "contacts": contacts, "source": source}
 
 
 @app.get("/api/backups")
