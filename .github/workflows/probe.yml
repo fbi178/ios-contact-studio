@@ -1,0 +1,19 @@
+name: runner-probe
+on: workflow_dispatch
+jobs:
+  p1:
+    runs-on: macos-14
+    steps:
+      - run: echo macos-14
+  p2:
+    runs-on: macos-15
+    steps:
+      - run: echo macos-15
+  p3:
+    runs-on: macos-latest
+    steps:
+      - run: echo macos-latest
+  p4:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ubuntu
