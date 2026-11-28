@@ -2,10 +2,11 @@
 //  CSGenerateViewController.m
 //  设备端生成界面
 //
-//  设计：不追求 PC 端的全量功能，只保证「掏出来就能用」：
-//    · 地区用分段选择器（常用 8 个 + 全部可选）
-//    · 数量用滑块 + 步进
-//    · 一键生成并写入，结果显示在下方
+//  v1.2 更新：
+//    · 国家名双语显示（中文/代码）
+//    · 一键生成热门 20 国
+//    · 立体按钮（多层阴影 + 按下位移）
+//    · 与 PC 端一致的数量均分逻辑
 //
 #import "CSGenerateViewController.h"
 #import "CSContactGenerator.h"
@@ -19,12 +20,15 @@
 @property (nonatomic, strong) UILabel *statLabel;
 @property (nonatomic, strong) UIPickerView *regionPicker;
 @property (nonatomic, strong) NSArray<NSString *> *regions;
+@property (nonatomic, strong) NSDictionary<NSString *, NSString *> *regionNames;
+@property (nonatomic, strong) NSArray<NSString *> *hotRegions;
 @property (nonatomic, strong) UITextField *countField;
 @property (nonatomic, strong) UISlider *countSlider;
 @property (nonatomic, strong) UISwitch *emailSwitch;
 @property (nonatomic, strong) UISwitch *companySwitch;
 @property (nonatomic, strong) UISwitch *dedupeSwitch;
 @property (nonatomic, strong) UIButton *genButton;
+@property (nonatomic, strong) UIButton *hotButton;
 @property (nonatomic, strong) UITextView *resultView;
 @property (nonatomic, strong) UIActivityIndicatorView *spinner;
 @end
@@ -36,12 +40,32 @@
     self.title = @"生成通讯录";
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 
-    self.regions = [[CSSegmentDB shared] allRegions];
-    if (!self.regions.count) self.regions = @[@"CN"];
-
+    [self loadRegionData];
     [self buildUI];
     [self refreshStats];
 }
+
+/// 加载地区列表、中文名、热门列表
+- (void)loadRegionData {
+    CSSegmentDB *seg = [CSSegmentDB shared];
+    if (!seg.loaded) [seg load];
+
+    self.regions = [seg allRegions];
+    if (!self.regions.count) self.regions = @[@"CN"];
+
+    // 中文名映射：来自 names.json 的 regionLang 之外的 countryNames
+    self.regionNames = [seg countryNames] ?: @{};
+
+    // 热门列表：与 PC 端一致的 20 国
+    self.hotRegions = [seg hotRegions];
+    if (!self.hotRegions.count) {
+        self.hotRegions = @[@"CN", @"US", @"GB", @"JP", @"KR", @"DE", @"FR",
+                            @"AU", @"CA", @"IN", @"BR", @"RU", @"SG", @"MY",
+                            @"TH", @"VN", @"ID", @"AE", @"IT", @"ES"];
+    }
+}
+
+#pragma mark - UI
 
 - (void)buildUI {
     CGFloat w = self.view.bounds.size.width;
@@ -63,8 +87,23 @@
     [self.scroll addSubview:self.statLabel];
     y += 44;
 
+    // ---- 一键热门（放在最显眼位置）----
+    self.hotButton = [self makeRaisedButton:@"🔥 一键生成热门 20 国"
+                                     y:y width:cw pad:pad
+                                   color:[UIColor colorWithRed:0.98 green:0.45
+                                                          blue:0.09 alpha:1.0]];
+    [self.hotButton addTarget:self action:@selector(doHotGenerate)
+             forControlEvents:UIControlEventTouchUpInside];
+
+    UILabel *hotHint = [[UILabel alloc] initWithFrame:CGRectMake(pad, y + 56, cw, 18)];
+    hotHint.text = @"数量自动均分到每个国家/地区";
+    hotHint.font = [UIFont systemFontOfSize:10.5];
+    hotHint.textColor = [UIColor tertiaryLabelColor];
+    [self.scroll addSubview:hotHint];
+    y += 82;
+
     // ---- 地区 ----
-    UILabel *l1 = [self label:@"国家/地区" y:y];
+    [self addLabel:@"国家/地区" y:y];
     y += 26;
 
     self.regionPicker = [[UIPickerView alloc] initWithFrame:CGRectMake(pad, y, cw, 150)];
@@ -75,14 +114,19 @@
     [self.scroll addSubview:self.regionPicker];
     y += 158;
 
-    UIButton *quick = [self button:@"跳到常用（CN）" y:y color:[UIColor systemBlueColor]];
+    UIButton *quick = [UIButton buttonWithType:UIButtonTypeSystem];
     quick.frame = CGRectMake(pad, y, cw, 34);
-    [quick addTarget:self action:@selector(jumpToCommon) forControlEvents:UIControlEventTouchUpInside];
+    [quick setTitle:@"跳到常用（CN 中国）" forState:UIControlStateNormal];
+    quick.titleLabel.font = [UIFont systemFontOfSize:12.5];
+    quick.backgroundColor = [UIColor tertiarySystemBackgroundColor];
+    quick.layer.cornerRadius = 8;
+    [quick addTarget:self action:@selector(jumpToCommon)
+    forControlEvents:UIControlEventTouchUpInside];
     [self.scroll addSubview:quick];
     y += 42;
 
     // ---- 数量 ----
-    UILabel *l2 = [self label:@"生成数量" y:y];
+    [self addLabel:@"生成数量" y:y];
     y += 26;
 
     self.countField = [[UITextField alloc] initWithFrame:CGRectMake(pad, y, 100, 34)];
@@ -90,84 +134,151 @@
     self.countField.keyboardType = UIKeyboardTypeNumberPad;
     self.countField.text = @"100";
     self.countField.textAlignment = NSTextAlignmentCenter;
-    self.countField.font = [UIFont monospacedDigitSystemFontOfSize:16 weight:UIFontWeightMedium];
+    self.countField.font = [UIFont monospacedDigitSystemFontOfSize:16
+                                                            weight:UIFontWeightMedium];
     [self.countField addTarget:self action:@selector(countChanged)
-             forControlEvents:UIControlEventEditingChanged];
+              forControlEvents:UIControlEventEditingChanged];
     [self.scroll addSubview:self.countField];
 
-    self.countSlider = [[UISlider alloc] initWithFrame:CGRectMake(pad + 110, y, cw - 110, 34)];
+    self.countSlider = [[UISlider alloc] initWithFrame:CGRectMake(pad + 110, y,
+                                                                 cw - 110, 34)];
     self.countSlider.minimumValue = 1;
     self.countSlider.maximumValue = 2000;
     self.countSlider.value = 100;
     [self.countSlider addTarget:self action:@selector(sliderChanged)
-              forControlEvents:UIControlEventValueChanged];
+               forControlEvents:UIControlEventValueChanged];
     [self.scroll addSubview:self.countSlider];
     y += 42;
 
     // ---- 开关 ----
-    self.emailSwitch = [self switchRow:@"生成邮箱" y:&y pad:pad width:cw on:YES];
-    self.companySwitch = [self switchRow:@"生成公司" y:&y pad:pad width:cw on:YES];
-    self.dedupeSwitch = [self switchRow:@"跳过重复号码" y:&y pad:pad width:cw on:YES];
+    self.emailSwitch = [self addSwitch:@"生成邮箱" y:&y pad:pad width:cw on:YES];
+    self.companySwitch = [self addSwitch:@"生成公司" y:&y pad:pad width:cw on:YES];
+    self.dedupeSwitch = [self addSwitch:@"跳过重复号码" y:&y pad:pad width:cw on:YES];
 
-    y += 6;
+    y += 8;
 
-    // ---- 生成按钮 ----
-    self.genButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    self.genButton.frame = CGRectMake(pad, y, cw, 46);
-    [self.genButton setTitle:@"生成并导入通讯录" forState:UIControlStateNormal];
-    self.genButton.titleLabel.font = [UIFont boldSystemFontOfSize:16];
-    self.genButton.backgroundColor = [UIColor systemBlueColor];
-    [self.genButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    self.genButton.layer.cornerRadius = 10;
+    // ---- 单国生成 ----
+    self.genButton = [self makeRaisedButton:@"生成并导入通讯录"
+                                       y:y width:cw pad:pad
+                                     color:[UIColor colorWithRed:0.23 green:0.47
+                                                            blue:0.91 alpha:1.0]];
     [self.genButton addTarget:self action:@selector(doGenerate)
              forControlEvents:UIControlEventTouchUpInside];
-    [self.scroll addSubview:self.genButton];
+    y += 62;
 
     self.spinner = [[UIActivityIndicatorView alloc]
                     initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    self.spinner.frame = CGRectMake(w - pad - 34, y + 6, 34, 34);
+    self.spinner.frame = CGRectMake(w - pad - 32, y - 52, 32, 32);
     self.spinner.hidesWhenStopped = YES;
     [self.scroll addSubview:self.spinner];
-    y += 56;
 
     // ---- 结果 ----
-    self.resultView = [[UITextView alloc] initWithFrame:CGRectMake(pad, y, cw, 200)];
+    self.resultView = [[UITextView alloc] initWithFrame:CGRectMake(pad, y, cw, 220)];
     self.resultView.editable = NO;
-    self.resultView.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightRegular];
+    self.resultView.font = [UIFont monospacedSystemFontOfSize:11
+                                                      weight:UIFontWeightRegular];
     self.resultView.backgroundColor = [UIColor secondarySystemBackgroundColor];
     self.resultView.layer.cornerRadius = 10;
     self.resultView.text = @"点击上方按钮开始生成。\n\n所有数据在本机生成，不联网。";
     [self.scroll addSubview:self.resultView];
-    y += 210;
+    y += 232;
 
-    self.scroll.contentSize = CGSizeMake(w, y + 40);
+    self.scroll.contentSize = CGSizeMake(w, y + 30);
 }
 
-- (UILabel *)label:(NSString *)text y:(CGFloat)y {
+#pragma mark - 立体按钮
+
+/// 用多层阴影做出凸起效果，与 PC 端视觉一致
+- (UIButton *)makeRaisedButton:(NSString *)title y:(CGFloat)y
+                         width:(CGFloat)w pad:(CGFloat)pad color:(UIColor *)color {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.frame = CGRectMake(pad, y, w, 50);
+    [b setTitle:title forState:UIControlStateNormal];
+    [b setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont boldSystemFontOfSize:15];
+
+    // 渐变背景
+    CAGradientLayer *g = [CAGradientLayer layer];
+    g.frame = b.bounds;
+    g.colors = @[(id)[self lighten:color amount:0.18].CGColor,
+                 (id)color.CGColor,
+                 (id)[self darken:color amount:0.12].CGColor];
+    g.locations = @[@0.0, @0.55, @1.0];
+    g.cornerRadius = 11;
+    [b.layer insertSublayer:g atIndex:0];
+
+    b.layer.cornerRadius = 11;
+    // 立体感：底部厚阴影 + 外投影
+    b.layer.shadowColor = [self darken:color amount:0.35].CGColor;
+    b.layer.shadowOffset = CGSizeMake(0, 4);
+    b.layer.shadowRadius = 0;
+    b.layer.shadowOpacity = 1.0;
+    b.layer.masksToBounds = NO;
+
+    // 顶部高光
+    CAGradientLayer *gloss = [CAGradientLayer layer];
+    gloss.frame = CGRectMake(0, 0, w, 25);
+    gloss.colors = @[(id)[UIColor colorWithWhite:1.0 alpha:0.28].CGColor,
+                     (id)[UIColor colorWithWhite:1.0 alpha:0.02].CGColor];
+    gloss.cornerRadius = 11;
+    [b.layer insertSublayer:gloss above:g];
+
+    [b addTarget:self action:@selector(buttonTouchDown:)
+forControlEvents:UIControlEventTouchDown];
+    [b addTarget:self action:@selector(buttonTouchUp:)
+forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
+                 UIControlEventTouchCancel];
+    [self.scroll addSubview:b];
+    return b;
+}
+
+- (void)buttonTouchDown:(UIButton *)b {
+    [UIView animateWithDuration:0.08 animations:^{
+        b.transform = CGAffineTransformMakeTranslation(0, 4);
+        b.layer.shadowOffset = CGSizeMake(0, 0);
+        b.alpha = 0.92;
+    }];
+}
+
+- (void)buttonTouchUp:(UIButton *)b {
+    [UIView animateWithDuration:0.12 animations:^{
+        b.transform = CGAffineTransformIdentity;
+        b.layer.shadowOffset = CGSizeMake(0, 4);
+        b.alpha = 1.0;
+    }];
+}
+
+- (UIColor *)lighten:(UIColor *)c amount:(CGFloat)a {
+    CGFloat r, g, b, al;
+    [c getRed:&r green:&g blue:&b alpha:&al];
+    return [UIColor colorWithRed:MIN(1, r + a) green:MIN(1, g + a)
+                            blue:MIN(1, b + a) alpha:al];
+}
+
+- (UIColor *)darken:(UIColor *)c amount:(CGFloat)a {
+    CGFloat r, g, b, al;
+    [c getRed:&r green:&g blue:&b alpha:&al];
+    return [UIColor colorWithRed:MAX(0, r - a) green:MAX(0, g - a)
+                            blue:MAX(0, b - a) alpha:al];
+}
+
+#pragma mark - 小部件
+
+- (void)addLabel:(NSString *)text y:(CGFloat)y {
     UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(18, y, 240, 22)];
     l.text = text;
     l.font = [UIFont boldSystemFontOfSize:13];
     [self.scroll addSubview:l];
-    return l;
 }
 
-- (UIButton *)button:(NSString *)title y:(CGFloat)y color:(UIColor *)color {
-    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    [b setTitle:title forState:UIControlStateNormal];
-    b.titleLabel.font = [UIFont systemFontOfSize:13];
-    b.backgroundColor = [UIColor secondarySystemBackgroundColor];
-    b.layer.cornerRadius = 8;
-    return b;
-}
-
-- (UISwitch *)switchRow:(NSString *)title y:(CGFloat *)y pad:(CGFloat)pad
+- (UISwitch *)addSwitch:(NSString *)title y:(CGFloat *)y pad:(CGFloat)pad
                   width:(CGFloat)w on:(BOOL)on {
     UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(pad, *y + 4, w - 70, 28)];
     l.text = title;
     l.font = [UIFont systemFontOfSize:14];
     [self.scroll addSubview:l];
 
-    UISwitch *s = [[UISwitch alloc] initWithFrame:CGRectMake(pad + w - 60, *y, 60, 30)];
+    UISwitch *s = [[UISwitch alloc] initWithFrame:CGRectMake(pad + w - 55, *y, 55, 30)];
     s.on = on;
     [self.scroll addSubview:s];
     *y += 42;
@@ -185,8 +296,7 @@
 
 - (void)countChanged {
     NSInteger v = [self.countField.text integerValue];
-    v = MAX(1, MIN(v, 2000));
-    self.countSlider.value = (float)v;
+    self.countSlider.value = (float)MAX(1, MIN(v, 2000));
 }
 
 - (void)sliderChanged {
@@ -200,25 +310,27 @@
     return self.regions[(NSUInteger)row];
 }
 
-#pragma mark - 生成
+#pragma mark - 生成核心
 
-- (void)doGenerate {
-    NSString *region = [self selectedRegion];
-    NSInteger count = MAX(1, MIN([self.countField.text integerValue], 2000));
-
+/// 统一的生成 + 写入流程
+- (void)runGenerateWithRegions:(NSArray<NSString *> *)regions
+                         count:(NSInteger)count
+                     perRegion:(BOOL)perRegion
+                         label:(NSString *)label {
     self.genButton.enabled = NO;
+    self.hotButton.enabled = NO;
     [self.spinner startAnimating];
     self.resultView.text = [NSString stringWithFormat:
-        @"正在生成 %ld 条 %@ 联系人…\n（首次会加载号段库）", (long)count, region];
+        @"正在生成 %ld 条（%@）…", (long)count, label];
 
-    // 后台执行，避免阻塞主线程导致界面假死
+    // 后台执行，避免阻塞主线程
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
         NSDate *t0 = [NSDate date];
 
         CSGenOptions *o = [[CSGenOptions alloc] init];
-        o.regions = @[region];
+        o.regions = regions;
         o.count = count;
-        o.perRegion = NO;
+        o.perRegion = perRegion;
         o.withEmail = self.emailSwitch.on;
         o.withCompany = self.companySwitch.on;
         o.withNote = YES;
@@ -229,8 +341,9 @@
 
         if (list.count == 0) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                [self finishWithText:@"生成失败：号段库或姓名库未加载。\n"
-                                     @"请确认 Bundle 内含 segments.json 与 names.json。"];
+                [self finishWithText:
+                    @"生成失败：号段库或姓名库未加载。\n"
+                     "请确认 Bundle 内含 segments.json 与 names.json。"];
             });
             return;
         }
@@ -254,12 +367,25 @@
         CSImportResult *r = [[CSAddressBook shared]
                              importContacts:payload skipDup:self.dedupeSwitch.on];
         NSTimeInterval writeSecs = -[t1 timeIntervalSinceNow];
-
         NSInteger total = [[CSAddressBook shared] countContacts];
 
-        // 抽样展示
+        // 各国实际条数
+        NSMutableDictionary *dist = [NSMutableDictionary dictionary];
+        for (CSGenContact *c in list) {
+            NSNumber *n = dist[c.region] ?: @0;
+            dist[c.region] = @([n integerValue] + 1);
+        }
+        NSMutableString *distText = [NSMutableString string];
+        NSArray *sortedR = [[dist allKeys] sortedArrayUsingSelector:@selector(compare:)];
+        NSInteger shown = 0;
+        for (NSString *r2 in sortedR) {
+            if (shown >= 6) { [distText appendString:@" …"]; break; }
+            [distText appendFormat:@"%@×%@ ", r2, dist[r2]];
+            shown++;
+        }
+
         NSMutableString *sample = [NSMutableString string];
-        NSInteger show = MIN(6, (NSInteger)list.count);
+        NSInteger show = MIN(5, (NSInteger)list.count);
         for (NSInteger i = 0; i < show; i++) {
             CSGenContact *c = list[(NSUInteger)i];
             [sample appendFormat:@"%@  %@\n", c.displayName, c.e164];
@@ -272,12 +398,15 @@
             @"  跳过    %ld 条\n"
             @"  失败    %ld 条\n"
             @"  通讯录  共 %ld 条\n\n"
+            @"  覆盖    %lu 个国家/地区\n"
+            @"  分布    %@\n"
             @"  生成耗时 %.2fs\n"
             @"  写入耗时 %.2fs\n\n"
             @"样例：\n%@",
             (unsigned long)list.count, (long)r.imported,
-            (long)r.skippedDuplicate, (long)r.failed,
-            (long)total, genSecs, writeSecs, sample];
+            (long)r.skippedDuplicate, (long)r.failed, (long)total,
+            (unsigned long)sortedR.count, distText,
+            genSecs, writeSecs, sample];
 
         if (r.errors.count) {
             text = [text stringByAppendingFormat:@"\n错误：\n%@",
@@ -285,8 +414,8 @@
         }
 
         [[CSHTTPServer shared] addLog:[NSString stringWithFormat:
-            @"设备端生成：%@ %ld 条 -> 写入 %ld（生成 %.2fs 写入 %.2fs）",
-            region, (long)count, (long)r.imported, genSecs, writeSecs]];
+            @"设备端生成：%@ %ld 条 -> 写入 %ld（%.2fs + %.2fs）",
+            label, (long)count, (long)r.imported, genSecs, writeSecs]];
 
         dispatch_async(dispatch_get_main_queue(), ^{
             [self finishWithText:text];
@@ -294,9 +423,26 @@
     });
 }
 
+- (void)doGenerate {
+    NSString *region = [self selectedRegion];
+    NSInteger count = MAX(1, MIN([self.countField.text integerValue], 2000));
+    NSString *cn = self.regionNames[region] ?: region;
+    [self runGenerateWithRegions:@[region] count:count perRegion:NO
+                          label:[NSString stringWithFormat:@"%@/%@", cn, region]];
+}
+
+- (void)doHotGenerate {
+    NSInteger total = MAX(1, MIN([self.countField.text integerValue], 2000));
+    // 与 PC 端一致：总数均分到 20 国，余数自动补给前面的国家
+    [self runGenerateWithRegions:self.hotRegions count:total perRegion:NO
+                          label:[NSString stringWithFormat:@"热门 %lu 国",
+                                 (unsigned long)self.hotRegions.count]];
+}
+
 - (void)finishWithText:(NSString *)text {
     [self.spinner stopAnimating];
     self.genButton.enabled = YES;
+    self.hotButton.enabled = YES;
     self.resultView.text = text;
     [self refreshStats];
 }
@@ -321,11 +467,35 @@ numberOfRowsInComponent:(NSInteger)component {
     return (NSInteger)self.regions.count;
 }
 
+/// 双语显示：中文/代码
 - (NSString *)pickerView:(UIPickerView *)pickerView
              titleForRow:(NSInteger)row forComponent:(NSInteger)component {
     NSString *r = self.regions[(NSUInteger)row];
     NSInteger cc = [[CSSegmentDB shared] countryCodeForRegion:r];
+    NSString *cn = self.regionNames[r];
+    if (cn.length) {
+        return [NSString stringWithFormat:@"%@/%@  (+%ld)", cn, r, (long)cc];
+    }
     return [NSString stringWithFormat:@"%@  (+%ld)", r, (long)cc];
+}
+
+/// 用自定义视图让文字更大更清楚
+- (UIView *)pickerView:(UIPickerView *)pickerView
+           viewForRow:(NSInteger)row forComponent:(NSInteger)component
+          reusingView:(UIView *)view {
+    UILabel *l = (UILabel *)view;
+    if (!l) {
+        l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, pickerView.bounds.size.width, 32)];
+        l.textAlignment = NSTextAlignmentCenter;
+        l.font = [UIFont systemFontOfSize:16 weight:UIFontWeightMedium];
+    }
+    NSString *r = self.regions[(NSUInteger)row];
+    NSInteger cc = [[CSSegmentDB shared] countryCodeForRegion:r];
+    NSString *cn = self.regionNames[r];
+    l.text = cn.length
+        ? [NSString stringWithFormat:@"%@/%@   +%ld", cn, r, (long)cc]
+        : [NSString stringWithFormat:@"%@   +%ld", r, (long)cc];
+    return l;
 }
 
 @end
