@@ -43,7 +43,6 @@ from . import vcard as V
 from .abdb import AddressBookDB, phone_keys
 from .countries import CONTINENTS, all_countries, group_by_continent
 from .device import DeviceManager, DeviceError, AGENT_BUNDLE_ID, TASK_DIR
-from .segment_sampler import COUNTRY_META
 from .store import Store
 
 # ---------------------------------------------------------------------------
