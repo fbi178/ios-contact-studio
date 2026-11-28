@@ -229,16 +229,38 @@ static NSInteger CSRandomInt(NSInteger lo, NSInteger hi) {
     NSArray *b = self.companyCfg[@"brand"];
     NSArray *i = self.companyCfg[@"industry"];
     NSArray *s = self.companyCfg[@"suffix"];
+    NSArray *p = self.companyCfg[@"place"];
     if (!b.count || !i.count) return @"";
 
     NSString *brand = CSRandomPick(b);
     NSString *ind = CSRandomPick(i);
     NSString *suf = CSRandomPick(s);
+    NSString *place = CSRandomPick(p);
 
+    // 五种结构，贴近真实企业命名
+    //  1. 品牌 + 行业            40%   Apex Solutions
+    //  2. 品牌 + 行业 + 后缀      20%   Apex Solutions Inc.
+    //  3. 品牌 + 后缀            15%   Apex Group
+    //  4. 地名 + 品牌 + 行业      15%   North Apex Solutions
+    //  5. 品牌 + 地名            10%   Apex North
     NSInteger r = CSRandomInt(0, 99);
-    if (r < 60 || !suf) return [NSString stringWithFormat:@"%@ %@", brand, ind];
-    if (r < 85) return [NSString stringWithFormat:@"%@ %@ %@", brand, ind, suf];
-    return [NSString stringWithFormat:@"%@ %@", brand, suf];
+    if (r < 40) {
+        return [NSString stringWithFormat:@"%@ %@", brand, ind];
+    }
+    if (r < 60) {
+        return suf ? [NSString stringWithFormat:@"%@ %@ %@", brand, ind, suf]
+                   : [NSString stringWithFormat:@"%@ %@", brand, ind];
+    }
+    if (r < 75) {
+        return suf ? [NSString stringWithFormat:@"%@ %@", brand, suf]
+                   : [NSString stringWithFormat:@"%@ %@", brand, ind];
+    }
+    if (r < 90) {
+        return place ? [NSString stringWithFormat:@"%@ %@ %@", place, brand, ind]
+                     : [NSString stringWithFormat:@"%@ %@", brand, ind];
+    }
+    return place ? [NSString stringWithFormat:@"%@ %@", brand, place]
+                 : [NSString stringWithFormat:@"%@ %@", brand, ind];
 }
 
 #pragma mark - 号码格式化
