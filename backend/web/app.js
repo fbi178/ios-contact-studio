@@ -3,6 +3,9 @@ const API = location.origin.startsWith('http') ? location.origin : 'http://127.0
 
 const state = {
   countries: [],
+  continents: [],
+  continentMeta: [],
+  activeContinent: '',      // '' = 全部
   selectedRegions: new Set(['CN']),
   contacts: [],
   batchId: null,
@@ -59,6 +62,27 @@ function escapeHtml(s) {
   }[c]));
 }
 
+/* ---------------- 国旗徽章 ----------------
+   不用 emoji 国旗：Windows Server 2016 / 部分 Win10 的
+   Segoe UI Emoji 不支持区域指示符合成，会显示成 "CN" 字母方块。
+   改按 region 代码生成确定性配色的文字徽章，跨机器一致。 */
+
+// 一组饱和度适中的底色，按 region 哈希取
+const FLAG_COLORS = [
+  '#3b6ea5', '#a5473b', '#3b8c6e', '#8c6d3b', '#6b4b8c',
+  '#2f7d8c', '#a5563b', '#4b6b8c', '#7d8c3b', '#8c3b6b',
+  '#3b5a8c', '#6e8c3b', '#8c4b2f', '#4b8c7d', '#7a3b8c',
+];
+
+function flagBadge(region, name) {
+  const code = (region || '').toUpperCase();
+  let h = 0;
+  for (let i = 0; i < code.length; i++) h = (h * 31 + code.charCodeAt(i)) | 0;
+  const bg = FLAG_COLORS[Math.abs(h) % FLAG_COLORS.length];
+  const title = name ? ` title="${escapeHtml(name)}"` : '';
+  return `<span class="flag" style="--fbg:${bg}"${title}>${escapeHtml(code)}</span>`;
+}
+
 /* ---------------- 导航 ---------------- */
 const TITLES = {
   generate: '生成通讯录',
@@ -80,17 +104,24 @@ $$('.nav-item').forEach(btn => {
   });
 });
 
-/* ---------------- 国家地区 ---------------- */
-const QUICK = ['CN', 'HK', 'TW', 'US', 'GB', 'JP', 'KR', 'RU', 'IN', 'BR', 'VN', 'TH', 'ID', 'NG', 'TR', 'DE'];
+/* ---------------- 国家地区（七大洲分组） ---------------- */
+const QUICK = ['CN', 'HK', 'TW', 'US', 'GB', 'JP', 'KR', 'RU', 'IN', 'BR',
+               'VN', 'TH', 'ID', 'NG', 'TR', 'DE'];
 
 async function loadCountries() {
   try {
     const d = await api('/api/countries');
     state.countries = d.countries || [];
-    $('#regionCount').textContent = `(${state.countries.length})`;
+    state.continents = d.continents || [];
+    state.continentMeta = d.continent_meta || [];
+    const total = d.count || state.countries.length;
+    const cc = d.continent_count || state.continents.length;
+    $('#regionCount').textContent = `(${total} 个国家/地区 · ${cc} 个大洲)`;
     renderQuick();
+    renderContinentTabs();
     renderRegions();
     renderRegionFilter();
+    logLine('info', `加载 ${total} 个国家/地区，分 ${cc} 个大洲`);
   } catch (e) {
     toast('加载国家列表失败: ' + e.message, 'err');
   }
@@ -104,50 +135,126 @@ function renderQuick() {
     if (!c) return;
     const b = document.createElement('button');
     b.className = 'chip' + (state.selectedRegions.has(code) ? ' on' : '');
-    b.textContent = `${c.flag} ${c.name}`;
-    b.onclick = () => toggleRegion(code, b);
+    b.innerHTML = flagBadge(c.region, c.name) + escapeHtml(c.name);
+    b.onclick = () => toggleRegion(code);
     wrap.appendChild(b);
+  });
+}
+
+function renderContinentTabs() {
+  const wrap = $('#continentTabs');
+  wrap.innerHTML = '';
+
+  const mk = (key, label, count) => {
+    const b = document.createElement('button');
+    b.className = 'ctab' + (state.activeContinent === key ? ' on' : '');
+    b.textContent = count != null ? `${label} ${count}` : label;
+    b.onclick = () => {
+      state.activeContinent = key;
+      renderContinentTabs();
+      renderRegions($('#regionSearch').value);
+    };
+    wrap.appendChild(b);
+  };
+
+  const total = state.countries.length;
+  mk('', '全部', total);
+  state.continents.forEach(g => {
+    // 不用 🌏 这类 emoji：旧版 Windows 字体渲染不稳定，改为纯文字
+    mk(g.continent, g.name, g.count);
+  });
+}
+
+function visibleCountries(filter = '') {
+  const f = filter.trim().toLowerCase();
+  return state.countries.filter(c => {
+    if (state.activeContinent && c.continent !== state.activeContinent) return false;
+    if (!f) return true;
+    return c.name.toLowerCase().includes(f)
+        || c.region.toLowerCase().includes(f)
+        || c.code.includes(f)
+        || (c.continent_name || '').toLowerCase().includes(f);
   });
 }
 
 function renderRegions(filter = '') {
   const wrap = $('#regionList');
   wrap.innerHTML = '';
-  const f = filter.trim().toLowerCase();
-  state.countries
-    .filter(c => !f || c.name.toLowerCase().includes(f) ||
-                 c.region.toLowerCase().includes(f) || c.code.includes(f))
-    .forEach(c => {
+  const list = visibleCountries(filter);
+
+  if (!list.length) {
+    wrap.innerHTML = '<div class="empty" style="grid-column:1/-1">没有匹配的地区</div>';
+    return;
+  }
+
+  // 按大洲分组显示（"全部"视图下）
+  const groups = {};
+  list.forEach(c => {
+    const k = c.continent || '';
+    (groups[k] = groups[k] || []).push(c);
+  });
+
+  const order = state.continentMeta.map(m => m.key).filter(k => groups[k]);
+  const frag = document.createDocumentFragment();
+
+  order.forEach(k => {
+    const meta = state.continentMeta.find(m => m.key === k);
+    if (state.activeContinent === '' && order.length > 1) {
+      const h = document.createElement('div');
+      h.className = 'region-group-title';
+      h.innerHTML = `<span>${meta.name}</span><em>${groups[k].length}</em>`;
+      frag.appendChild(h);
+    }
+    groups[k].forEach(c => {
       const el = document.createElement('div');
-      el.className = 'region-item' + (state.selectedRegions.has(c.region) ? ' on' : '');
-      el.innerHTML = `<span>${c.flag}</span><span>${escapeHtml(c.name)}</span><span class="cc">${c.code}</span>`;
-      el.onclick = () => toggleRegion(c.region, el);
-      wrap.appendChild(el);
+      const on = state.selectedRegions.has(c.region);
+      el.className = 'region-item' + (on ? ' on' : '');
+      el.dataset.region = c.region;
+      el.innerHTML = `<span class="rf">${flagBadge(c.region, c.name)}</span>`
+        + `<span class="rn">${escapeHtml(c.name)}</span>`
+        + `<span class="cc">${c.code}</span>`;
+      el.onclick = () => toggleRegion(c.region);
+      frag.appendChild(el);
     });
+  });
+  wrap.appendChild(frag);
 }
 
 function renderRegionFilter() {
   const sel = $('#previewRegion');
   sel.innerHTML = '<option value="">全部地区</option>';
-  state.countries.forEach(c => {
-    const o = document.createElement('option');
-    o.value = c.region;
-    o.textContent = `${c.flag} ${c.name}`;
-    sel.appendChild(o);
+  // 按大洲分组做 optgroup。
+  // <option> 不支持内嵌 HTML，所以这里用 「代码 + 名称」纯文本。
+  state.continents.forEach(g => {
+    const og = document.createElement('optgroup');
+    og.label = g.name;
+    g.countries.forEach(c => {
+      const o = document.createElement('option');
+      o.value = c.region;
+      o.textContent = `${c.region}  ${c.name}  ${c.code}`;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
   });
 }
 
-function toggleRegion(code, el) {
+function toggleRegion(code) {
   if (state.selectedRegions.has(code)) state.selectedRegions.delete(code);
   else state.selectedRegions.add(code);
-  el.classList.toggle('on');
   renderQuick();
-  renderRegions($('#regionSearch').value);
-  $$('#regionList .region-item').forEach(it => {
-    const name = it.querySelectorAll('span')[1]?.textContent;
-    const c = state.countries.find(x => x.name === name);
-    if (c) it.classList.toggle('on', state.selectedRegions.has(c.region));
+  // 就地更新，避免整表重绘导致滚动位置丢失
+  document.querySelectorAll('#regionList .region-item').forEach(it => {
+    if (it.dataset.region === code) {
+      it.classList.toggle('on', state.selectedRegions.has(code));
+    }
   });
+  updateSelectedCount();
+}
+
+function updateSelectedCount() {
+  const n = state.selectedRegions.size;
+  const el = $('#selectedCount');
+  if (el) el.textContent = n ? `已选 ${n}` : '';
 }
 
 $('#regionSearch').addEventListener('input', e => renderRegions(e.target.value));
@@ -228,12 +335,13 @@ function renderTable() {
   const frag = document.createDocumentFragment();
   rows.slice(0, 800).forEach((c, i) => {
     const tr = document.createElement('tr');
-    const flag = (state.countries.find(x => x.region === c.region) || {}).flag || '';
+    const hit = state.countries.find(x => x.region === c.region);
+    const cname = hit ? hit.name : c.region;
     tr.innerHTML = `
       <td>${i + 1}</td>
       <td>${escapeHtml(c.display_name)}</td>
       <td>${escapeHtml(c.phone_raw)}</td>
-      <td>${flag} ${escapeHtml(c.country_code)}</td>
+      <td class="cty">${flagBadge(c.region, cname)} ${escapeHtml(c.country_code)}</td>
       <td>${escapeHtml(c.email || '')}</td>
       <td>${escapeHtml(c.note || '')}</td>`;
     frag.appendChild(tr);
@@ -447,7 +555,6 @@ async function loadAgentQR() {
   const ec = QR_EC_CYCLE[qrEcIndex];
   $('#qrEcBtn').textContent = 'EC: ' + ec;
   try {
-    // 元信息 + SVG 并行取
     const [info, svgResp] = await Promise.all([
       api('/api/agent/qr-info?ec=' + ec),
       fetch(API + '/api/agent/qr?ec=' + ec + '&scale=6'),
@@ -456,13 +563,11 @@ async function loadAgentQR() {
     const svg = await svgResp.text();
     box.innerHTML = svg;
 
-    $('#qrUrl').textContent = info.url;
-    const kb = (info.bytes / 1024).toFixed(1);
+    // 界面不展示链接原文，只给技术元信息
     let meta = `版本 <b>v${info.version}</b> · ${info.size}×${info.size} · `
-             + `纠错 <b>${info.ec}</b> · 掩码 <b>${info.mask}</b><br>`
-             + `${info.chars} 字符 / ${info.bytes} 字节`;
+             + `纠错 <b>${info.ec}</b>`;
     if (info.version >= 8) {
-      meta += `<br><span class="warn">版本较高，建议适当放大屏幕或缩短链接</span>`;
+      meta += `<br><span class="warn">版本较高，如扫描困难请点右上角切换纠错等级</span>`;
     }
     $('#qrMeta').innerHTML = meta;
   } catch (e) {
@@ -475,23 +580,6 @@ async function loadAgentQR() {
 $('#qrEcBtn').addEventListener('click', () => {
   qrEcIndex = (qrEcIndex + 1) % QR_EC_CYCLE.length;
   loadAgentQR();
-});
-
-$('#qrCopyBtn').addEventListener('click', async () => {
-  const txt = $('#qrUrl').textContent || '';
-  if (!txt || txt === '—') return;
-  try {
-    await navigator.clipboard.writeText(txt);
-    toast('链接已复制', 'ok');
-  } catch (e) {
-    // 剪贴板不可用时退回选中
-    const r = document.createRange();
-    r.selectNodeContents($('#qrUrl'));
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(r);
-    toast('已选中，按 Ctrl+C 复制');
-  }
 });
 $('#btnProbeAgent').addEventListener('click', async () => {
   try {
