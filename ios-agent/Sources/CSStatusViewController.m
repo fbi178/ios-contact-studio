@@ -23,14 +23,19 @@
     self.title = @"通讯录工坊";
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 
+    [[CSHTTPServer shared] addLog:@"VC viewDidLoad: buildUI 开始"];
     [self buildUI];
+    [[CSHTTPServer shared] addLog:@"VC viewDidLoad: buildUI 完成"];
 
+    // 注意：这里的 block 会被拷贝保存，不能在内部强引用 self，
+    // 否则 VC 与 server 互相持有。只捕获必要的外部对象。
     [[CSHTTPServer shared] setStatusProvider:^(NSMutableDictionary *out) {
         out[@"ok"] = @YES;
         out[@"contacts"] = @([[CSAddressBook shared] countContacts]);
         NSArray *logs = [[CSHTTPServer shared] recentLogs];
         out[@"logs"] = logs ?: @[];
     }];
+    [[CSHTTPServer shared] addLog:@"VC viewDidLoad: statusProvider 已注册"];
 
     self.timer = [NSTimer scheduledTimerWithTimeInterval:2.0
                                                  target:self
@@ -38,6 +43,7 @@
                                                userInfo:nil
                                                 repeats:YES];
     [self refresh];
+    [[CSHTTPServer shared] addLog:@"VC viewDidLoad: 完成"];
 }
 
 - (void)viewWillDisappear:(BOOL)viewWillDisappear {
