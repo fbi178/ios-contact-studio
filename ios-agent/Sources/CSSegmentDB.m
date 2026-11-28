@@ -10,6 +10,9 @@
 @property (nonatomic, assign) NSInteger version;
 @property (nonatomic, strong) NSDictionary<NSString *, NSDictionary *> *segments;
 @property (nonatomic, strong) NSArray<NSString *> *sortedRegions;
+@property (nonatomic, strong) NSDictionary<NSString *, NSString *> *namesCn;
+@property (nonatomic, strong) NSDictionary<NSString *, NSString *> *namesEn;
+@property (nonatomic, strong) NSArray<NSString *> *hot;
 @end
 
 @implementation CSSegmentDB
@@ -61,17 +64,41 @@
         return NO;
     }
     self.segments = seg;
-    self.version = [root[@"v"] integerValue] ?: 2;
+    self.version = [root[@"v"] integerValue] ?: 4;
+
+    // 国家名与热门（v4 起提供，缺失时优雅降级）
+    id cn = root[@"cn"];
+    self.namesCn = [cn isKindOfClass:[NSDictionary class]] ? cn : @{};
+    id en = root[@"en"];
+    self.namesEn = [en isKindOfClass:[NSDictionary class]] ? en : @{};
+    id hot = root[@"hot"];
+    self.hot = [hot isKindOfClass:[NSArray class]] ? hot : @[];
+
     self.sortedRegions = [[seg allKeys] sortedArrayUsingSelector:@selector(compare:)];
     self.loaded = YES;
-    NSLog(@"[ContactStudio] 号段库已加载：%ld 国，%lu KB (%@)",
-          (long)seg.count, (unsigned long)(data.length / 1024),
-          [used lastPathComponent]);
+    NSLog(@"[ContactStudio] 号段库 v%ld 已加载：%ld 国，%ld 个有中文名，%lu KB (%@)",
+          (long)self.version, (long)seg.count, (long)self.namesCn.count,
+          (unsigned long)(data.length / 1024), [used lastPathComponent]);
     return YES;
 }
 
 - (NSArray<NSString *> *)allRegions {
     return self.sortedRegions ?: @[];
+}
+
+- (NSDictionary<NSString *, NSString *> *)countryNames {
+    if (!self.loaded) [self load];
+    return self.namesCn ?: @{};
+}
+
+- (NSDictionary<NSString *, NSString *> *)countryNamesEn {
+    if (!self.loaded) [self load];
+    return self.namesEn ?: @{};
+}
+
+- (NSArray<NSString *> *)hotRegions {
+    if (!self.loaded) [self load];
+    return self.hot ?: @[];
 }
 
 - (NSInteger)countryCodeForRegion:(NSString *)region {
