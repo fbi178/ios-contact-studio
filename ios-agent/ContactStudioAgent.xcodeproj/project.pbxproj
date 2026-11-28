@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C51111111111111111111111 /* CSGenerateViewController.h in Sources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000000 /* CSGenerateViewController.h */; };
+		C61111111111111111111111 /* CSGenerateViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = C60000000000000000000000 /* CSGenerateViewController.m */; };
+		C2000000000000000001 /* CSSegmentDB.h in Sources */ = {isa = PBXBuildFile; fileRef = C1000000000000000001 /* CSSegmentDB.h */; };
+		C2000000000000000002 /* CSSegmentDB.m in Sources */ = {isa = PBXBuildFile; fileRef = C1000000000000000002 /* CSSegmentDB.m */; };
+		C2000000000000000003 /* CSContactGenerator.h in Sources */ = {isa = PBXBuildFile; fileRef = C1000000000000000003 /* CSContactGenerator.h */; };
+		C2000000000000000004 /* CSContactGenerator.m in Sources */ = {isa = PBXBuildFile; fileRef = C1000000000000000004 /* CSContactGenerator.m */; };
+		C4000000000000000001 /* segments.json in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000001 /* segments.json */; };
+		C4000000000000000002 /* names.json in Resources */ = {isa = PBXBuildFile; fileRef = C3000000000000000002 /* names.json */; };
 		A1000000000000000000001 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001 /* main.m */; };
 		A1000000000000000000002 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002 /* AppDelegate.m */; };
 		A1000000000000000000003 /* CSAddressBook.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000003 /* CSAddressBook.m */; };
@@ -18,6 +26,14 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		C50000000000000000000000 /* CSGenerateViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSGenerateViewController.h; sourceTree = "<group>"; };
+		C60000000000000000000000 /* CSGenerateViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSGenerateViewController.m; sourceTree = "<group>"; };
+		C1000000000000000001 /* CSSegmentDB.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSegmentDB.h; sourceTree = "<group>"; };
+		C1000000000000000002 /* CSSegmentDB.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSSegmentDB.m; sourceTree = "<group>"; };
+		C1000000000000000003 /* CSContactGenerator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSContactGenerator.h; sourceTree = "<group>"; };
+		C1000000000000000004 /* CSContactGenerator.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSContactGenerator.m; sourceTree = "<group>"; };
+		C3000000000000000001 /* segments.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/segments.json"; sourceTree = "<group>"; };
+		C3000000000000000002 /* names.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/names.json"; sourceTree = "<group>"; };
 		A2000000000000000000001 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		A2000000000000000000002 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
 		A2000000000000000000003 /* CSAddressBook.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSAddressBook.m; sourceTree = "<group>"; };
@@ -71,6 +87,10 @@
 				A2000000000000000000005 /* CSStatusViewController.m */,
 				A200000000000000000000C /* CSStatusViewController.h */,
 				A200000000000000000000D /* Info.plist */,
+				C1000000000000000001 /* CSSegmentDB.h */,
+				C1000000000000000002 /* CSSegmentDB.m */,
+				C1000000000000000003 /* CSContactGenerator.h */,
+				C1000000000000000004 /* CSContactGenerator.m */,
 				A200000000000000000000E /* agent.entitlements */,
 			);
 			path = Sources;
@@ -152,6 +172,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C4000000000000000001 /* segments.json in Resources */,
+				C4000000000000000002 /* names.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -167,6 +189,9 @@
 				A1000000000000000000003 /* CSAddressBook.m in Sources */,
 				A1000000000000000000004 /* CSHTTPServer.m in Sources */,
 				A1000000000000000000005 /* CSStatusViewController.m in Sources */,
+				C2000000000000000002 /* CSSegmentDB.m in Sources */,
+				C2000000000000000004 /* CSContactGenerator.m in Sources */,
+				C61111111111111111111111 /* CSGenerateViewController.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
