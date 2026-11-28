@@ -41,7 +41,8 @@ from . import generator as G
 from . import qrgen
 from . import vcard as V
 from .abdb import AddressBookDB, phone_keys
-from .countries import CONTINENTS, all_countries, group_by_continent
+from .countries import (CONTINENTS, HOT_REGIONS, all_countries,
+                        group_by_continent, hot_countries)
 from .device import DeviceManager, DeviceError, AGENT_BUNDLE_ID, TASK_DIR
 from .store import Store
 
@@ -242,6 +243,14 @@ def _dict_to_contact(c: dict) -> G.Contact:
 @app.get("/api/health")
 def health():
     return {"ok": True, "version": app.version, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+@app.get("/api/hot")
+def hot():
+    """热门国家/地区（一键生成用）。"""
+    hs = hot_countries()
+    return {"regions": [c["region"] for c in hs], "countries": hs,
+            "count": len(hs)}
 
 
 @app.get("/api/countries")
