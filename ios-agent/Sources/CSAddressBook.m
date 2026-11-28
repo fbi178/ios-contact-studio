@@ -261,10 +261,9 @@ static NSString *CSNormalizeName(NSString *name) {
     }
 
     NSMutableSet<NSString *> *phoneKeys = nil;
-    NSMutableSet<NSString *> *nameKeys = nil;
     if (skipDup) {
         phoneKeys = [[self existingPhoneKeys] mutableCopy];
-        nameKeys = [[self existingNameKeys] mutableCopy];
+        // 注：不再加载 nameKeys。姓名不作判据，避免误杀同名不同人。
     }
 
     for (NSDictionary *c in contacts) {
@@ -280,16 +279,19 @@ static NSString *CSNormalizeName(NSString *name) {
             NSString *note = c[@"note"] ?: @"";
 
             if (skipDup) {
+                // 去重判据与 PC 端保持一致：**号码为主，姓名只做佐证**。
+                // 旧逻辑"姓名相同即跳过"会误杀同名不同人，
+                // 实测 601 条只进 458 条，143 条就是这么丢的。
                 NSSet *k1 = CSPhoneKeys(phone);
                 NSSet *k2 = CSPhoneKeys(phoneAlt);
                 BOOL dup = NO;
                 for (NSString *k in k1) { if ([phoneKeys containsObject:k]) { dup = YES; break; } }
-                if (!dup) for (NSString *k in k2) { if ([phoneKeys containsObject:k]) { dup = YES; break; } }
                 if (!dup) {
-                    NSString *nk = CSNormalizeName(display.length ? display :
-                                                   [NSString stringWithFormat:@"%@%@", last, first]);
-                    if (nk.length && [nameKeys containsObject:nk]) dup = YES;
+                    for (NSString *k in k2) {
+                        if ([phoneKeys containsObject:k]) { dup = YES; break; }
+                    }
                 }
+                // 号码相同才算重复；姓名不再单独触发跳过
                 if (dup) {
                     res.skippedDuplicate++;
                     continue;
@@ -327,11 +329,10 @@ static NSString *CSNormalizeName(NSString *name) {
             if (ABAddressBookAddRecord(ab, person, NULL)) {
                 res.imported++;
                 if (skipDup) {
+                    // 只累积号码键：后续同批数据靠号码判重。
+                    // 姓名不再参与判定，故无需维护 nameKeys。
                     [phoneKeys unionSet:CSPhoneKeys(phone)];
                     [phoneKeys unionSet:CSPhoneKeys(phoneAlt)];
-                    NSString *nk = CSNormalizeName(display.length ? display :
-                                                   [NSString stringWithFormat:@"%@%@", last, first]);
-                    if (nk.length) [nameKeys addObject:nk];
                 }
             } else {
                 res.failed++;
