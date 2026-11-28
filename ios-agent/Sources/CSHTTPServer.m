@@ -8,6 +8,8 @@
 
 #import "CSHTTPServer.h"
 #import "CSAddressBook.h"
+#import "CSSegmentDB.h"
+#import "CSContactGenerator.h"
 
 #import <sys/socket.h>
 #import <netinet/in.h>
@@ -277,14 +279,67 @@ static BOOL CSRecvAll(int fd, void *buf, size_t n) {
     if ([p isEqualToString:@"/ping"]) {
         CSAddressBook *ab = [CSAddressBook shared];
         NSInteger n = [ab countContacts];
+        CSContactGenerator *gen = [CSContactGenerator shared];
+        CSSegmentDB *seg = [CSSegmentDB shared];
         [self addLog:[NSString stringWithFormat:@"ping -> %ld 位联系人", (long)n]];
         [self sendJSON:fd status:200 body:@{
             @"ok": @YES,
             @"app": @"ContactStudioAgent",
-            @"version": @(1.0),
+            @"version": @(1.1),
             @"contacts": @(n),
             @"port": @(self.port),
+            // 设备端生成能力
+            @"genReady": @(gen.loaded),
+            @"languages": @(gen.languageCount),
+            @"emailCombos": @(gen.emailComboCount),
+            @"companyCombos": @(gen.companyComboCount),
+            @"segReady": @(seg.loaded),
+            @"segCountries": @(seg.countryCount),
         }];
+        return;
+    }
+
+    // ---- 生成能力自检 ----
+    if ([p isEqualToString:@"/gen/info"]) {
+        CSContactGenerator *gen = [CSContactGenerator shared];
+        CSSegmentDB *seg = [CSSegmentDB shared];
+        NSError *e = nil;
+        if (!gen.loaded) [gen loadWithError:&e];
+        if (!seg.loaded) [seg load];
+        NSArray *regions = [seg allRegions];
+        [self sendJSON:fd status:200 body:@{
+            @"ok": @(gen.loaded && seg.loaded),
+            @"languages": [gen allLanguages] ?: @[],
+            @"languageCount": @(gen.languageCount),
+            @"emailCombos": @(gen.emailComboCount),
+            @"companyCombos": @(gen.companyComboCount),
+            @"segCountries": @(seg.countryCount),
+            @"regions": regions,
+            @"titles": @(30),
+        }];
+        return;
+    }
+
+    // ---- 预览生成结果（不写库）----
+    if ([p isEqualToString:@"/gen/preview"] && [method isEqualToString:@"POST"]) {
+        CSGenOptions *opts = [self genOptionsFromJSON:json];
+        NSArray<CSGenContact *> *list = [[CSContactGenerator shared] generate:opts];
+        NSMutableArray *arr = [NSMutableArray arrayWithCapacity:list.count];
+        for (CSGenContact *c in list) {
+            [arr addObject:[c dictionaryRepresentation]];
+        }
+        [self addLog:[NSString stringWithFormat:@"gen/preview -> %lu 条", (unsigned long)arr.count]];
+        [self sendJSON:fd status:200 body:@{
+            @"ok": @YES,
+            @"count": @(arr.count),
+            @"contacts": arr,
+        }];
+        return;
+    }
+
+    // ---- 生成并直接写入通讯录 ----
+    if ([p isEqualToString:@"/gen/import"] && [method isEqualToString:@"POST"]) {
+        [self handleGenImport:fd json:json];
         return;
     }
 
@@ -349,6 +404,104 @@ static BOOL CSRecvAll(int fd, void *buf, size_t n) {
 
     [self addLog:[NSString stringWithFormat:@"404 %@ %@", method, p]];
     [self sendJSON:fd status:404 body:@{@"ok": @NO, @"error": @"not found", @"path": p}];
+}
+
+#pragma mark - 生成相关
+
+- (CSGenOptions *)genOptionsFromJSON:(NSDictionary *)json {
+    CSGenOptions *o = [[CSGenOptions alloc] init];
+    NSArray *regions = json[@"regions"];
+    if ([regions isKindOfClass:[NSArray class]] && regions.count) {
+        NSMutableArray *clean = [NSMutableArray array];
+        for (id r in regions) {
+            if ([r isKindOfClass:[NSString class]] && [r length] == 2) {
+                [clean addObject:r];
+            }
+        }
+        if (clean.count) o.regions = clean;
+    }
+    NSNumber *c = json[@"count"];
+    if ([c isKindOfClass:[NSNumber class]]) {
+        NSInteger v = [c integerValue];
+        o.count = MAX(1, MIN(v, 2000));
+    }
+    o.perRegion = [json[@"per_region"] boolValue];
+    o.withEmail = json[@"with_email"] ? [json[@"with_email"] boolValue] : YES;
+    o.withCompany = json[@"with_company"] ? [json[@"with_company"] boolValue] : YES;
+    o.withNote = json[@"with_note"] ? [json[@"with_note"] boolValue] : YES;
+    NSString *note = json[@"note"];
+    if ([note isKindOfClass:[NSString class]] && note.length) o.noteText = note;
+    return o;
+}
+
+- (void)handleGenImport:(int)fd json:(NSDictionary *)json {
+    if (![NSThread isMainThread]) {
+        // 保证 UI 相关调用在主线程
+    }
+    CSGenOptions *opts = [self genOptionsFromJSON:json];
+    NSInteger want = opts.count * (opts.perRegion ? (NSInteger)opts.regions.count : 1);
+    [self addLog:[NSString stringWithFormat:@"gen/import %ld 条 (%@)",
+                  (long)want, [opts.regions componentsJoinedByString:@","]]];
+
+    NSDate *t0 = [NSDate date];
+    NSArray<CSGenContact *> *list = [[CSContactGenerator shared] generate:opts];
+    NSTimeInterval genSecs = -[t0 timeIntervalSinceNow];
+    [self addLog:[NSString stringWithFormat:@"生成完成 %lu 条，耗时 %.3fs",
+                  (unsigned long)list.count, genSecs]];
+
+    if (list.count == 0) {
+        [self sendJSON:fd status:200 body:@{
+            @"ok": @NO,
+            @"error": @"生成失败：号段库或姓名库未加载",
+        }];
+        return;
+    }
+
+    // 转成导入器需要的格式
+    NSMutableArray *payload = [NSMutableArray arrayWithCapacity:list.count];
+    for (CSGenContact *c in list) {
+        [payload addObject:@{
+            @"first": c.firstName ?: @"",
+            @"last": c.lastName ?: @"",
+            @"display": c.displayName ?: @"",
+            @"phone": c.e164 ?: @"",
+            @"phone_alt": @"",
+            @"email": c.email ?: @"",
+            @"company": c.company ?: @"",
+            @"title": c.title ?: @"",
+            @"note": c.note ?: @"",
+        }];
+    }
+
+    BOOL skipDup = json[@"skip_duplicates"] ? [json[@"skip_duplicates"] boolValue] : YES;
+    NSString *mode = json[@"mode"] ?: @"append";
+
+    NSDate *t1 = [NSDate date];
+    [self.abLock lock];
+    NSInteger cleared = 0;
+    if ([mode isEqualToString:@"replace"]) {
+        cleared = [[CSAddressBook shared] clearAllContacts];
+        [self addLog:[NSString stringWithFormat:@"replace：先清空 %ld 条", (long)cleared]];
+    }
+    CSImportResult *res = [[CSAddressBook shared] importContacts:payload skipDup:skipDup];
+    [self.abLock unlock];
+    NSTimeInterval writeSecs = -[t1 timeIntervalSinceNow];
+
+    NSMutableDictionary *out = [[res dictionaryRepresentation] mutableCopy];
+    out[@"ok"] = @(res.failed == 0);
+    out[@"cleared"] = @(cleared);
+    out[@"mode"] = mode;
+    out[@"generated"] = @(list.count);
+    out[@"gen_seconds"] = @(round(genSecs * 1000) / 1000.0);
+    out[@"write_seconds"] = @(round(writeSecs * 1000) / 1000.0);
+    out[@"total_contacts"] = @([[CSAddressBook shared] countContacts]);
+
+    [self addLog:[NSString stringWithFormat:
+                  @"gen/import 完成：生成 %lu / 写入 %ld / 跳过 %ld / 失败 %ld (生成 %.2fs, 写入 %.2fs)",
+                  (unsigned long)list.count, (long)res.imported,
+                  (long)res.skippedDuplicate, (long)res.failed,
+                  genSecs, writeSecs]];
+    [self sendJSON:fd status:200 body:out];
 }
 
 - (void)sendJSON:(int)fd status:(int)status body:(NSDictionary *)body {
