@@ -189,25 +189,42 @@ static NSUInteger CSRand(NSUInteger n) {
 }
 
 - (NSString *)sampleValidNationalForRegion:(NSString *)region {
-    // 采样 60 次内取出一个「像样」的号码：
-    //   · 长度 7..15
-    //   · 首位非 0（除非该国家确实以 0 开头，如 BJ/CG）
-    // 完整校验需要 libphonenumber 元数据（4 MB），这里做轻量兜底；
-    // AST 本身来自官方正则，所以构造出来的号码天然落在真实号段内。
+    // 按数据里的真实长度与首位规则校验。
+    //
+    // 之前这里硬编码「长度 7..15、首位非 0」，把两个国家的号码全过滤掉了：
+    //   · CK（库克群岛）：真实号长 5 位   → 被长度下限拒绝
+    //   · CG（刚果）：9 位但以 0 开头     → 被首位规则拒绝
+    // 于是生成结果为空，报「号段库或姓名库未加载」。长度数据现在由
+    // segments.json 的 len / z 字段提供（来自 libphonenumber）。
     NSDictionary *info = self.segments[region];
-    BOOL allowLeadingZero = info[@"z"] != nil;
+    if (!info) return nil;
 
-    for (int i = 0; i < 60; i++) {
+    NSArray<NSNumber *> *allowedLens = info[@"len"];
+    BOOL allowLeadingZero = [info[@"z"] integerValue] != 0;
+
+    for (int i = 0; i < 80; i++) {
         NSString *s = [self sampleNationalForRegion:region];
-        if (!s) continue;
-        if (s.length < 7 || s.length > 15) continue;
+        if (!s.length) continue;
+
+        // 长度必须在允许集合内
+        if (allowedLens.count) {
+            BOOL hit = NO;
+            for (NSNumber *n in allowedLens) {
+                if ((NSUInteger)[n integerValue] == s.length) { hit = YES; break; }
+            }
+            if (!hit) continue;
+        }
+
+        // 首位 0 只有该国家确实允许时才接受
         if (!allowLeadingZero && [s hasPrefix:@"0"]) continue;
-        // 不能全同数字（极端情况，如 0000000）
+
+        // 剔除全同数字（如 0000000），这类不是有效号码形态
         NSMutableSet *uniq = [NSMutableSet set];
         for (NSUInteger k = 0; k < s.length; k++) {
             [uniq addObject:[s substringWithRange:NSMakeRange(k, 1)]];
         }
-        if (uniq.count < 3) continue;
+        if (uniq.count < 2) continue;
+
         return s;
     }
     return nil;
