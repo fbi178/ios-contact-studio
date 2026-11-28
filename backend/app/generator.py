@@ -171,6 +171,145 @@ NAME_POOLS: dict[str, dict[str, list[str]]] = {
     },
 }
 
+# --- 补充语言池（覆盖其余国家） ---
+NAME_POOLS.update({
+    "ms": {
+        "given": ["Ahmad", "Siti", "Muhammad", "Nur", "Aisyah", "Ismail",
+                  "Farah", "Hakim", "Zara", "Amir", "Liyana", "Danish"],
+        "family": ["Abdullah", "Ibrahim", "Hassan", "Rahman", "Yusof",
+                   "Osman", "Zainal", "Hamid", "Salleh", "Hashim"],
+    },
+    "fa": {
+        "given": ["\u0639\u0644\u06cc", "\u0641\u0627\u0637\u0645\u0647",
+                  "\u0631\u0636\u0627", "\u0645\u0631\u06cc\u0645",
+                  "\u062d\u0633\u06cc\u0646", "\u0632\u0647\u0631\u0627"],
+        "family": ["\u0627\u062d\u0645\u062f\u06cc",
+                   "\u0631\u0636\u0627\u06cc\u06cc",
+                   "\u0645\u062d\u0645\u062f\u06cc",
+                   "\u062d\u0633\u06cc\u0646\u06cc",
+                   "\u06a9\u0631\u06cc\u0645\u06cc"],
+    },
+    "is": {
+        "given": ["J\u00f3n", "Gu\u00f0r\u00fan", "Sigur\u00f0ur", "Anna",
+                  "Bj\u00f6rn", "Krist\u00edn", "\u00d3lafur", "Helga"],
+        "family": ["J\u00f3nsson", "Gu\u00f0mundsd\u00f3ttir", "Sigur\u00f0sson",
+                   "J\u00f3nsd\u00f3ttir", "Bj\u00f6rnsson", "Halld\u00f3rsd\u00f3ttir"],
+    },
+    "hu": {
+        "given": ["L\u00e1szl\u00f3", "M\u00e1ria", "Istv\u00e1n",
+                  "Erzs\u00e9bet", "J\u00f3zsef", "Katalin", "Zolt\u00e1n"],
+        "family": ["Nagy", "Kov\u00e1cs", "T\u00f3th", "Szab\u00f3",
+                   "Horv\u00e1th", "Varga", "Kiss", "Moln\u00e1r"],
+    },
+    "ro": {
+        "given": ["Andrei", "Maria", "Ion", "Elena", "Alexandru", "Ana",
+                  "Mihai", "Ioana", "Cristian", "Diana"],
+        "family": ["Popescu", "Ionescu", "Popa", "Roman", "Stoica", "Stan",
+                   "Dumitru", "Radu", "Munteanu", "Constantin"],
+    },
+    "bg": {
+        "given": ["\u0413\u0435\u043e\u0440\u0433\u0438",
+                  "\u041c\u0430\u0440\u0438\u044f",
+                  "\u0418\u0432\u0430\u043d",
+                  "\u0415\u043b\u0435\u043d\u0430",
+                  "\u0414\u0438\u043c\u0438\u0442\u044a\u0440"],
+        "family": ["\u0418\u0432\u0430\u043d\u043e\u0432",
+                   "\u041f\u0435\u0442\u0440\u043e\u0432",
+                   "\u0414\u0438\u043c\u0438\u0442\u0440\u043e\u0432",
+                   "\u0421\u0442\u043e\u044f\u043d\u043e\u0432",
+                   "\u0422\u043e\u0434\u043e\u0440\u043e\u0432"],
+    },
+    "hr": {
+        "given": ["Ivan", "Ana", "Marko", "Marija", "Luka", "Petra"],
+        "family": ["Horvat", "Kova\u010devi\u0107", "Babi\u0107",
+                   "Mari\u0107", "Juri\u0107", "Novak"],
+    },
+    "sl": {
+        "given": ["Luka", "Nina", "Marko", "Eva", "Jan", "Maja"],
+        "family": ["Novak", "Horvat", "Kova\u010di\u010d", "Krajnc",
+                   "Zupan", "Mlakar"],
+    },
+    "sr": {
+        "given": ["\u041c\u0430\u0440\u043a\u043e",
+                  "\u0410\u043d\u0430",
+                  "\u041d\u0438\u043a\u043e\u043b\u0430"],
+        "family": ["\u0408\u043e\u0432\u0430\u043d\u043e\u0432\u0438\u045b",
+                   "\u041f\u0435\u0442\u0440\u043e\u0432\u0438\u045b",
+                   "\u041d\u0438\u043a\u043e\u043b\u0438\u045b"],
+    },
+    "mk": {
+        "given": ["\u041c\u0430\u0440\u043a\u043e",
+                  "\u0410\u043d\u0430",
+                  "\u0421\u0442\u0435\u0444\u0430\u043d"],
+        "family": ["\u0421\u0442\u043e\u0458\u0430\u043d\u043e\u0432",
+                   "\u0408\u043e\u0432\u0430\u043d\u043e\u0432",
+                   "\u041d\u0438\u043a\u043e\u043b\u043e\u0432"],
+    },
+    "sq": {
+        "given": ["Arben", "Elira", "Besnik", "Alma", "Dritan", "Dorina"],
+        "family": ["Hoxha", "Shehu", "Muca", "Krasniqi", "Berisha", "Gashi"],
+    },
+    "lt": {
+        "given": ["Tomas", "R\u016bta", "Marius", "Egl\u0117", "Darius", "Greta"],
+        "family": ["Kazlauskas", "Petrauskas", "Jankauskas",
+                   "Stankevi\u010dius", "Vasiliauskas", "\u017dukauskas"],
+    },
+    "lv": {
+        "given": ["J\u0101nis", "Anna", "Andris", "L\u012bga",
+                  "M\u0101rti\u0146\u0161", "El\u012bna"],
+        "family": ["B\u0113rzi\u0146\u0161", "Kalni\u0146\u0161", "Ozols",
+                   "Jansons", "Liepa", "Krasti\u0146\u0161"],
+    },
+    "et": {
+        "given": ["Jaan", "Maria", "Andres", "Kadri", "Toomas", "Liisa"],
+        "family": ["Tamm", "Saar", "Sepp", "Kask", "M\u00e4gi", "Rebane"],
+    },
+    "ka": {
+        "given": ["\u10d2\u10d8\u10dd\u10e0\u10d2\u10d8",
+                  "\u10dc\u10d8\u10dc\u10dd",
+                  "\u10da\u10d4\u10d5\u10d0\u10dc"],
+        "family": ["\u10d1\u10d4\u10e0\u10d8\u10eb\u10d4",
+                   "\u10d2\u10d4\u10da\u10d0\u10e8\u10d5\u10d8\u10da\u10d8"],
+    },
+    "hy": {
+        "given": ["\u0531\u0580\u0574\u0565\u0576",
+                  "\u0531\u0576\u0561\u0570\u056b\u057f",
+                  "\u0534\u0561\u057e\u056b\u0569"],
+        "family": ["\u0540\u0561\u0580\u0578\u0582\u0569\u0575\u0578\u0582\u0576\u0575\u0561\u0576",
+                   "\u054d\u0561\u0580\u0563\u057d\u0575\u0561\u0576"],
+    },
+    "mn": {
+        "given": ["\u0411\u0430\u0442\u0431\u0430\u044f\u0440",
+                  "\u0421\u0430\u0440\u0430\u043d\u0433\u044d\u0440\u044d\u043b",
+                  "\u0413\u0430\u043d\u0431\u0430\u0442"],
+        "family": ["\u0411\u0430\u0442\u0431\u0430\u044f\u0440",
+                   "\u0414\u043e\u0440\u0436",
+                   "\u042d\u0440\u0434\u044d\u043d\u044d"],
+    },
+    "my": {
+        "given": ["Aung", "Thant", "Zaw", "Myat", "Htun", "Kyi"],
+        "family": ["Aung", "Kyaw", "Soe", "Min", "Win", "Lin"],
+    },
+    "km": {
+        "given": ["Sovann", "Li", "Dara", "Piseth", "Chan"],
+        "family": ["Sok", "Chan", "Lim", "Heng", "Keo"],
+    },
+    "lo": {
+        "given": ["Somsak", "Nang", "Suli", "Van", "Kham"],
+        "family": ["Sisavanh", "Phom", "Vong", "Xai", "Chan"],
+    },
+    "ne": {
+        "given": ["\u0930\u093e\u092e", "\u0938\u0940\u0924\u093e"],
+        "family": ["\u0936\u094d\u0930\u0947\u0937\u094d\u0920",
+                   "\u0925\u093e\u092a\u093e"],
+    },
+    "si": {
+        "given": ["Sunil", "Nimal", "Kamal", "Sarath", "Anura"],
+        "family": ["Perera", "Fernando", "Silva", "Jayasuriya", "Wickramasinghe"],
+    },
+})
+
+
 REGION_TO_LANG: dict[str, str] = {
     "CN": "zh", "HK": "zh", "MO": "zh", "TW": "zh", "SG": "zh",
     "US": "en", "CA": "en", "GB": "en", "AU": "en", "NZ": "en", "IE": "en",
@@ -388,17 +527,12 @@ class ContactGenerator:
                 cc = f"+{num.country_code}"
                 email = ""
                 if self.opts.with_email:
-                    slug = re.sub(r"[^a-z0-9]", "", (first + last).lower()) or "user"
-                    email = f"{slug}{self.rng.randint(1, 9999)}@{self.rng.choice(MAIL_DOMAINS)}"
+                    email = _make_email(self.rng)
                 company = ""
                 title = ""
                 if self.opts.with_company:
-                    company = self.rng.choice([
-                        "Nortech Solutions", "BlueBridge Ltd", "Starline Trading",
-                        "Global Connect", "Evergreen Group", "Pacific Union",
-                        "Skyway Logistics", "Vertex Media",
-                    ])
-                    title = self.rng.choice(["经理", "工程师", "销售", "顾问", "总监", "助理"])
+                    company = _make_company(self.rng)
+                    title = self.rng.choice(JOB_TITLES)
                 note = "iOS 通讯录工具生成" if self.opts.with_note else ""
                 out.append(Contact(
                     uid=str(uuid.uuid4()).upper(),
@@ -417,3 +551,119 @@ class ContactGenerator:
                     note=note,
                 ))
         return out
+
+
+# ===========================================================================
+# 邮箱 / 公司 / 职位 生成（模块级，供 ContactGenerator 内部调用）
+# ===========================================================================
+# 邮箱前缀用独立英文名池：不从中/俄/日文姓名音译，
+# 否则 slug 会变成乱码或超长串。这更接近真人的注册习惯。
+_EMAIL_GIVEN = [
+    "james", "john", "robert", "michael", "william", "david", "richard",
+    "joseph", "thomas", "charles", "daniel", "matthew", "anthony", "mark",
+    "donald", "steven", "paul", "andrew", "joshua", "kenneth", "kevin",
+    "brian", "george", "edward", "ronald", "timothy", "jason", "jeffrey",
+    "ryan", "jacob", "gary", "nicholas", "eric", "jonathan", "stephen",
+    "mary", "patricia", "jennifer", "linda", "elizabeth", "barbara",
+    "susan", "jessica", "sarah", "karen", "nancy", "lisa", "margaret",
+    "betty", "sandra", "ashley", "dorothy", "kimberly", "emily", "donna",
+    "michelle", "carol", "amanda", "melissa", "deborah", "stephanie",
+    "rebecca", "laura", "sharon", "cynthia", "kathleen", "amy", "angela",
+]
+_EMAIL_FAMILY = [
+    "smith", "johnson", "williams", "brown", "jones", "garcia", "miller",
+    "davis", "rodriguez", "martinez", "hernandez", "lopez", "gonzalez",
+    "wilson", "anderson", "thomas", "taylor", "moore", "jackson", "martin",
+    "lee", "perez", "thompson", "white", "harris", "sanchez", "clark",
+    "ramirez", "lewis", "robinson", "walker", "young", "allen", "king",
+    "wright", "scott", "torres", "nguyen", "hill", "flores", "green",
+    "adams", "nelson", "baker", "hall", "rivera", "campbell", "mitchell",
+    "carter", "roberts", "phillips", "evans", "turner", "parker", "collins",
+]
+
+_COMPANY_BRANDS = [
+    "Apex", "Aurora", "Beacon", "Bridge", "Bright", "Cardinal", "Cedar",
+    "Cobalt", "Compass", "Crescent", "Crystal", "Delta", "Eagle",
+    "Easton", "Emerald", "Everest", "Falcon", "Fortis", "Granite",
+    "Harbor", "Helix", "Horizon", "Ironwood", "Ivory", "Juniper",
+    "Keystone", "Lakeside", "Lantern", "Lighthouse", "Lumen", "Maple",
+    "Meridian", "Momentum", "Monarch", "Northwind", "Nova", "Oakline",
+    "Orion", "Pacific", "Pinnacle", "Pioneer", "Quantum", "Quarry",
+    "Radiant", "Redstone", "Ridgeline", "Sapphire", "Sentinel",
+    "Silverline", "Skyline", "Solaris", "Stellar", "Summit", "Sunrise",
+    "Terra", "Thrive", "Titan", "Trailhead", "Triumph", "Unity",
+    "Vanguard", "Vertex", "Vista", "Westfield", "Willow", "Zenith",
+]
+_COMPANY_INDUSTRIES = [
+    "Solutions", "Systems", "Technologies", "Logistics", "Trading",
+    "Consulting", "Industries", "Holdings", "Partners", "Dynamics",
+    "Networks", "Engineering", "Analytics", "Ventures", "Enterprises",
+    "Services", "Manufacturing", "Capital", "Media", "Digital",
+    "Robotics", "Materials", "Energy", "Healthcare", "Foods",
+]
+_COMPANY_SUFFIXES = ["Inc.", "LLC", "Ltd.", "Group", "International"]
+
+JOB_TITLES = [
+    "Account Manager", "Sales Director", "Operations Manager",
+    "Software Engineer", "Product Manager", "Marketing Specialist",
+    "Business Analyst", "Project Coordinator", "Customer Success Manager",
+    "Finance Manager", "HR Specialist", "Supply Chain Analyst",
+    "Regional Director", "Technical Lead", "Data Analyst",
+    "Quality Assurance Engineer", "Business Development Manager",
+    "Administrative Assistant", "Senior Consultant", "Logistics Coordinator",
+]
+
+
+def _make_email(rng: random.Random) -> str:
+    """生成像真人注册的邮箱。
+
+    形态分布（贴近真实用户习惯）：
+      · first.last / first_last / firstlast   ~68%
+      · f.last（首字母缩写）                    ~12%
+      · last.first（姓在前）                    ~20%
+    其中 60% 带数字后缀（小数字或年份），40% 纯字母。
+    前缀一律取英文名池，避免中文/俄文音译成乱码。
+    """
+    f = rng.choice(_EMAIL_GIVEN)
+    l = rng.choice(_EMAIL_FAMILY)
+
+    r = rng.random()
+    if r < 0.12:
+        base = f[0] + rng.choice([".", ""]) + l
+    elif r < 0.32:
+        base = l + rng.choice([".", "_", ""]) + f
+    else:
+        base = f + rng.choice([".", "_", "", ".", "_", ""]) + l
+
+    if rng.random() < 0.60:
+        style = rng.random()
+        if style < 0.40:
+            base += str(rng.randint(1, 99))
+        elif style < 0.65:
+            base += str(rng.randint(1960, 2010))
+        elif style < 0.85:
+            base += str(rng.randint(100, 9999))
+        else:
+            base += str(rng.randint(1, 999))
+
+    return f"{base}@{rng.choice(MAIL_DOMAINS)}"
+
+
+def _make_company(rng: random.Random) -> str:
+    """生成英文标准企业名。
+
+    结构分布：
+      · 品牌 + 行业          60%   Apex Solutions
+      · 品牌 + 行业 + 后缀    25%   Apex Solutions Inc.
+      · 品牌 + 后缀          15%   Apex Group
+    """
+    brand = rng.choice(_COMPANY_BRANDS)
+    industry = rng.choice(_COMPANY_INDUSTRIES)
+    suffix = rng.choice(_COMPANY_SUFFIXES)
+
+    r = rng.random()
+    if r < 0.60:
+        return f"{brand} {industry}"
+    if r < 0.85:
+        return f"{brand} {industry} {suffix}"
+    return f"{brand} {suffix}"
