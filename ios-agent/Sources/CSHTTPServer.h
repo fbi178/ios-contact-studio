@@ -13,7 +13,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef void (^CSStatusHandler)(NSDictionary *status);
+/// 状态提供者：填充 out 字典（避免 block 返回值在 ARC 下的类型推断问题）
+typedef void (^CSStatusHandler)(NSMutableDictionary *out);
 
 @interface CSHTTPServer : NSObject
 
@@ -24,7 +25,7 @@ typedef void (^CSStatusHandler)(NSDictionary *status);
 - (void)stop;
 
 /// UI 用来刷新状态
-- (void)setStatusProvider:(CSStatusHandler)provider;
+- (void)setStatusProvider:(nullable CSStatusHandler)provider;
 
 /// 最近一次操作日志（供 UI 展示）
 - (NSArray<NSString *> *)recentLogs;
