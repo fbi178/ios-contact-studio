@@ -30,6 +30,9 @@ typedef void (^CSStatusHandler)(NSMutableDictionary *out);
 /// 最近一次操作日志（供 UI 展示）
 - (NSArray<NSString *> *)recentLogs;
 
+/// 追加一条日志（同时写 NSLog 与 /var/mobile/Documents/ContactStudioAgent.log）
+- (void)addLog:(NSString *)line;
+
 @end
 
 NS_ASSUME_NONNULL_END
