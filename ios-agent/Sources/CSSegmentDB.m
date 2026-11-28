@@ -90,7 +90,7 @@ static NSUInteger CSRand(NSUInteger n) {
 
 /// 递归采样。node 是 JSON 解析出来的字典/数组。
 - (NSString *)sampleNode:(id)node {
-    if (![node isKindOfClass:[NSDictionary class]]) return @@"";
+    if (![node isKindOfClass:[NSDictionary class]]) return @"";
     NSDictionary *d = node;
     NSString *t = d[@"t"];
 
