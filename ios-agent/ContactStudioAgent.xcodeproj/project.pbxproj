@@ -37,17 +37,17 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		D10000000000000000000001 /* AppIcon1024x1024.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon1024x1024.png"; sourceTree = "<group>"; };
-		D10000000000000000000002 /* AppIcon20x20@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon20x20@2x.png"; sourceTree = "<group>"; };
-		D10000000000000000000003 /* AppIcon20x20@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon20x20@3x.png"; sourceTree = "<group>"; };
-		D10000000000000000000004 /* AppIcon29x29@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon29x29@2x.png"; sourceTree = "<group>"; };
-		D10000000000000000000005 /* AppIcon29x29@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon29x29@3x.png"; sourceTree = "<group>"; };
-		D10000000000000000000006 /* AppIcon40x40@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon40x40@2x.png"; sourceTree = "<group>"; };
-		D10000000000000000000007 /* AppIcon40x40@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon40x40@3x.png"; sourceTree = "<group>"; };
-		D10000000000000000000008 /* AppIcon60x60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon60x60@2x.png"; sourceTree = "<group>"; };
-		D10000000000000000000009 /* AppIcon60x60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon60x60@3x.png"; sourceTree = "<group>"; };
-		D10000000000000000000010 /* AppIcon76x76@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon76x76@2x.png"; sourceTree = "<group>"; };
-		D10000000000000000000011 /* AppIcon83.5x83.5@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon83.5x83.5@2x.png"; sourceTree = "<group>"; };
+		D10000000000000000000001 /* AppIcon1024x1024.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon1024x1024.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000002 /* AppIcon20x20@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon20x20@2x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000003 /* AppIcon20x20@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon20x20@3x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000004 /* AppIcon29x29@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon29x29@2x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000005 /* AppIcon29x29@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon29x29@3x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000006 /* AppIcon40x40@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon40x40@2x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000007 /* AppIcon40x40@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon40x40@3x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000008 /* AppIcon60x60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon60x60@2x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000009 /* AppIcon60x60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon60x60@3x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000010 /* AppIcon76x76@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon76x76@2x.png"; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000011 /* AppIcon83.5x83.5@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ios-agent/Resources/icons/AppIcon83.5x83.5@2x.png"; sourceTree = SOURCE_ROOT; };
 		C50000000000000000000000 /* CSGenerateViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSGenerateViewController.h; sourceTree = "<group>"; };
 		C60000000000000000000000 /* CSGenerateViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSGenerateViewController.m; sourceTree = "<group>"; };
 		C1000000000000000001 /* CSSegmentDB.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSegmentDB.h; sourceTree = "<group>"; };
@@ -115,18 +115,8 @@
 				C1000000000000000004 /* CSContactGenerator.m */,
 				C50000000000000000000000 /* CSGenerateViewController.h */,
 				C60000000000000000000000 /* CSGenerateViewController.m */,
-				D10000000000000000000001 /* AppIcon1024x1024.png */,
-				D10000000000000000000002 /* AppIcon20x20@2x.png */,
-				D10000000000000000000003 /* AppIcon20x20@3x.png */,
-				D10000000000000000000004 /* AppIcon29x29@2x.png */,
-				D10000000000000000000005 /* AppIcon29x29@3x.png */,
-				D10000000000000000000006 /* AppIcon40x40@2x.png */,
-				D10000000000000000000007 /* AppIcon40x40@3x.png */,
-				D10000000000000000000008 /* AppIcon60x60@2x.png */,
-				D10000000000000000000009 /* AppIcon60x60@3x.png */,
-				D10000000000000000000010 /* AppIcon76x76@2x.png */,
-				D10000000000000000000011 /* AppIcon83.5x83.5@2x.png */,
 				A200000000000000000000E /* agent.entitlements */,
+			
 			);
 			path = Sources;
 			sourceTree = "<group>";
