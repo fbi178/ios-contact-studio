@@ -23,7 +23,34 @@ BRANCH = "main"
 ROOT = r"D:\AI\ios通讯录工具"
 
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from list_push_targets import TARGETS, DOCS  # noqa: E402
+
+
+def _collect_targets() -> list[str]:
+    """收集需要推送的文件（按目录遍历，排除构建产物）。"""
+    skip_dirs = {"node_modules", ".git", "dist", "runtime", "__pycache__",
+                 "build", "_crash", "_tmp_bk", "data", "dist-ios"}
+    skip_exts = (".pyc", ".bak", ".zip", ".exe", ".log")
+    out = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        for fn in filenames:
+            if fn.endswith(skip_exts):
+                continue
+            if fn.startswith("_") and fn.endswith((".py", ".json", ".log")):
+                continue
+            full = os.path.join(dirpath, fn)
+            rel = os.path.relpath(full, ROOT).replace(os.sep, "/")
+            # 只推源码、配置、文档
+            if (rel.startswith(("backend/", "desktop/", "ios-agent/",
+                                "scripts/", "docs/", ".github/"))
+                    or rel in ("README.md", "logo.png", "run-dev.bat",
+                               ".gitignore", ".gitattributes")):
+                out.append(rel)
+    return sorted(out)
+
+
+TARGETS = _collect_targets()
+DOCS: list[str] = []
 
 # 按模块分组，生成有意义的提交信息
 GROUPS = {
@@ -135,4 +162,5 @@ def main() -> int:
     return 0 if fail == 0 else 1
 
 
-sys.exit(main())
+if __name__ == "__main__":
+    sys.exit(main())
