@@ -31,13 +31,14 @@ import time
 import traceback
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import generator as G
+from . import qrgen
 from . import vcard as V
 from .abdb import AddressBookDB
 from .device import DeviceManager, DeviceError, AGENT_BUNDLE_ID, TASK_DIR
@@ -74,6 +75,25 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ---------------------------------------------------------------------------
+# 编码修复：所有 JSON 响应显式声明 charset=utf-8
+#
+# 不加这个，FastAPI 返回的 Content-Type 只有 "application/json"，
+# 浏览器/Electron 会按系统本地编码猜测（中文 Windows 猜 GBK），
+# 于是 Müller 被解成 MÃ¼ller —— 德国姓名"乱码"的真正原因。
+# 数据本身一直是正确的 UTF-8，问题只在响应头。
+# ---------------------------------------------------------------------------
+@app.middleware("http")
+async def force_utf8_charset(request: Request, call_next):
+    response = await call_next(request)
+    ct = response.headers.get("content-type", "")
+    if ct.startswith("application/json") and "charset" not in ct.lower():
+        response.headers["content-type"] = "application/json; charset=utf-8"
+    elif ct.startswith("text/") and "charset" not in ct.lower():
+        response.headers["content-type"] = ct + "; charset=utf-8"
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -435,6 +455,71 @@ def list_devices():
         return {"devices": device.list_devices()}
     except Exception as e:
         return {"devices": [], "error": str(e)}
+
+
+# ---------------------------------------------------------------------------
+# 设备端安装包二维码
+# ---------------------------------------------------------------------------
+# 手机扫码即可下载 .ipa；集中在此便于以后换地址。
+AGENT_IPA_URL = (
+    "https://down.wegoapi.ccwu.cc/"
+    "%E9%80%9A%E8%AE%AF%E5%BD%95%E5%B7%A5%E5%9D%8A-1.0.0.ipa"
+)
+
+
+@app.get("/api/agent/qr")
+def agent_qr(url: str | None = None, ec: str = "M", scale: int = 6,
+             dark: str = "#0e1116", light: str = "#ffffff"):
+    """生成设备端安装包二维码（SVG）。
+
+    返回 SVG 便于前端直接内联，缩放不糊。
+    """
+    target = (url or AGENT_IPA_URL).strip()
+    if not target:
+        raise HTTPException(400, "二维码内容为空")
+    if len(target.encode("utf-8")) > 1200:
+        raise HTTPException(400, "内容过长，二维码无法容纳")
+    ec = (ec or "M").upper()
+    if ec not in ("L", "M", "Q", "H"):
+        ec = "M"
+    scale = max(2, min(int(scale or 6), 16))
+
+    try:
+        qr = qrgen.make_qr(target, ec=ec)
+    except ValueError as e:
+        raise HTTPException(400, f"生成失败: {e}")
+
+    svg = qrgen.to_svg(qr, module_px=scale, dark=dark, light=light)
+    return Response(
+        content=svg,
+        media_type="image/svg+xml",
+        headers={
+            "Cache-Control": "no-store",
+            "X-QR-Version": str(qr.version),
+            "X-QR-Mask": str(qr.mask),
+            "X-QR-Size": str(qr.size),
+            "X-QR-EC": qr.ec,
+        },
+    )
+
+
+@app.get("/api/agent/qr-info")
+def agent_qr_info(url: str | None = None, ec: str = "M"):
+    """二维码元信息（供界面展示版本、尺寸、内容）。"""
+    target = (url or AGENT_IPA_URL).strip()
+    try:
+        qr = qrgen.make_qr(target, ec=ec)
+    except Exception as e:
+        raise HTTPException(400, f"生成失败: {e}")
+    return {
+        "url": target,
+        "version": qr.version,
+        "size": qr.size,
+        "mask": qr.mask,
+        "ec": qr.ec,
+        "chars": len(target),
+        "bytes": len(target.encode("utf-8")),
+    }
 
 
 @app.get("/api/device/agent")
