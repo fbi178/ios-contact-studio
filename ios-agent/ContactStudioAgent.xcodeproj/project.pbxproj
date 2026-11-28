@@ -1,0 +1,299 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A1000000000000000000001 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000001 /* main.m */; };
+		A1000000000000000000002 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002 /* AppDelegate.m */; };
+		A1000000000000000000003 /* CSAddressBook.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000003 /* CSAddressBook.m */; };
+		A1000000000000000000004 /* CSHTTPServer.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000004 /* CSHTTPServer.m */; };
+		A1000000000000000000005 /* CSStatusViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000005 /* CSStatusViewController.m */; };
+		A1000000000000000000006 /* AddressBook.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000000000000000000006 /* AddressBook.framework */; };
+		A1000000000000000000007 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000000000000000000007 /* UIKit.framework */; };
+		A1000000000000000000008 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000000000000000000008 /* Foundation.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A2000000000000000000001 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
+		A2000000000000000000002 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
+		A2000000000000000000003 /* CSAddressBook.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSAddressBook.m; sourceTree = "<group>"; };
+		A2000000000000000000004 /* CSHTTPServer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSHTTPServer.m; sourceTree = "<group>"; };
+		A2000000000000000000005 /* CSStatusViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSStatusViewController.m; sourceTree = "<group>"; };
+		A2000000000000000000009 /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
+		A200000000000000000000A /* CSAddressBook.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSAddressBook.h; sourceTree = "<group>"; };
+		A200000000000000000000B /* CSHTTPServer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSHTTPServer.h; sourceTree = "<group>"; };
+		A200000000000000000000C /* CSStatusViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSStatusViewController.h; sourceTree = "<group>"; };
+		A200000000000000000000D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A200000000000000000000E /* agent.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = agent.entitlements; sourceTree = "<group>"; };
+		A2000000000000000000006 /* AddressBook.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AddressBook.framework; path = System/Library/Frameworks/AddressBook.framework; sourceTree = SDKROOT; };
+		A2000000000000000000007 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		A2000000000000000000008 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		A3000000000000000000001 /* ContactStudioAgent.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ContactStudioAgent.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A4000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000006 /* AddressBook.framework in Frameworks */,
+				A1000000000000000000007 /* UIKit.framework in Frameworks */,
+				A1000000000000000000008 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A5000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A5000000000000000000002 /* Sources */,
+				A5000000000000000000003 /* Frameworks */,
+				A5000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A5000000000000000000002 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				A2000000000000000000001 /* main.m */,
+				A2000000000000000000002 /* AppDelegate.m */,
+				A2000000000000000000009 /* AppDelegate.h */,
+				A2000000000000000000003 /* CSAddressBook.m */,
+				A200000000000000000000A /* CSAddressBook.h */,
+				A2000000000000000000004 /* CSHTTPServer.m */,
+				A200000000000000000000B /* CSHTTPServer.h */,
+				A2000000000000000000005 /* CSStatusViewController.m */,
+				A200000000000000000000C /* CSStatusViewController.h */,
+				A200000000000000000000D /* Info.plist */,
+				A200000000000000000000E /* agent.entitlements */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		A5000000000000000000003 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A2000000000000000000006 /* AddressBook.framework */,
+				A2000000000000000000007 /* UIKit.framework */,
+				A2000000000000000000008 /* Foundation.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		A5000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A3000000000000000000001 /* ContactStudioAgent.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A6000000000000000000001 /* ContactStudioAgent */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A9000000000000000000002 /* Build configuration list for PBXNativeTarget "ContactStudioAgent" */;
+			buildPhases = (
+				A7000000000000000000001 /* Sources */,
+				A4000000000000000000001 /* Frameworks */,
+				A8000000000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ContactStudioAgent;
+			productName = ContactStudioAgent;
+			productReference = A3000000000000000000001 /* ContactStudioAgent.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A6000000000000000000002 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					A6000000000000000000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = A9000000000000000000001 /* Build configuration list for PBXProject "ContactStudioAgent" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh_CN,
+				en,
+				Base,
+			);
+			mainGroup = A5000000000000000000001;
+			productRefGroup = A5000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A6000000000000000000001 /* ContactStudioAgent */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A8000000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A7000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1000000000000000000001 /* main.m in Sources */,
+				A1000000000000000000002 /* AppDelegate.m in Sources */,
+				A1000000000000000000003 /* CSAddressBook.m in Sources */,
+				A1000000000000000000004 /* CSHTTPServer.m in Sources */,
+				A1000000000000000000005 /* CSStatusViewController.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		AA000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+		};
+			name = Debug;
+		};
+		AA000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SDKROOT = iphoneos;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AA000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_ENTITLEMENTS = "Sources/agent.entitlements";
+				CODE_SIGN_IDENTITY = "";
+				INFOPLIST_FILE = Sources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.contactstudio.agent;
+				PRODUCT_NAME = ContactStudioAgent;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				OTHER_LDFLAGS = (
+					"-framework",
+					AddressBook,
+				);
+			};
+			name = Debug;
+		};
+		AA000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_ENTITLEMENTS = "Sources/agent.entitlements";
+				CODE_SIGN_IDENTITY = "";
+				INFOPLIST_FILE = Sources/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dsh.contactstudio.agent;
+				PRODUCT_NAME = ContactStudioAgent;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				OTHER_LDFLAGS = (
+					"-framework",
+					AddressBook,
+				);
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A9000000000000000000001 /* Build configuration list for PBXProject "ContactStudioAgent" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000000000000000000001 /* Debug */,
+				AA000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A9000000000000000000002 /* Build configuration list for PBXNativeTarget "ContactStudioAgent" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000000000000000000003 /* Debug */,
+				AA000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A6000000000000000000002 /* Project object */;
+}

@@ -1,0 +1,515 @@
+# -*- coding: utf-8 -*-
+"""
+server.py —— FastAPI 后端
+=========================
+端点：
+  GET  /api/health
+  GET  /api/countries                 可选国家/地区列表
+  POST /api/generate                  生成联系人
+  POST /api/preview                   预览（不落盘）
+  GET  /api/batches                   历史批次
+  GET  /api/batches/{id}
+  POST /api/export                    导出 vCard
+  POST /api/backup                    备份设备通讯录（只读）
+  GET  /api/backups
+  POST /api/clear                     清空设备通讯录
+  POST /api/import                    导入到设备
+  POST /api/dedupe                    仅做重复比对
+  GET  /api/device                    设备信息
+  GET  /api/device/agent              探测 agent
+  POST /api/device/restart
+  WS   /ws/logs                       实时日志
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import queue
+import threading
+import time
+import traceback
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from . import generator as G
+from . import vcard as V
+from .abdb import AddressBookDB
+from .device import DeviceManager, DeviceError, AGENT_BUNDLE_ID, TASK_DIR
+from .segment_sampler import COUNTRY_META
+from .store import Store
+
+# ---------------------------------------------------------------------------
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(APP_DIR, "data")
+WEB_DIR = os.path.join(APP_DIR, "web")
+
+store = Store(DATA_DIR)
+
+_log_subscribers: set[queue.Queue] = set()
+_log_lock = threading.Lock()
+
+
+def log(level: str, msg: str) -> None:
+    line = {"t": time.strftime("%H:%M:%S"), "level": level, "msg": msg}
+    with _log_lock:
+        for q in list(_log_subscribers):
+            try:
+                q.put_nowait(line)
+            except Exception:
+                pass
+
+
+device = DeviceManager(log=log)
+
+app = FastAPI(title="iOS Contact Studio", version="1.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ---------------------------------------------------------------------------
+# 模型
+# ---------------------------------------------------------------------------
+class GenReq(BaseModel):
+    regions: list[str] = Field(default_factory=lambda: ["CN"])
+    count: int = 50
+    count_mode: str = "total"          # total | per_region
+    number_type: str = "mobile"
+    carrier_prefix: str = ""
+    with_email: bool = False
+    with_company: bool = False
+    with_note: bool = True
+    seed: int | None = None
+    unique: bool = True
+
+
+class ExportReq(BaseModel):
+    contacts: list[dict] | None = None
+    batch_id: str | None = None
+
+
+class DedupeReq(BaseModel):
+    contacts: list[dict] | None = None
+    batch_id: str | None = None
+    use_history: bool = True
+    use_device: bool = True
+    udid: str | None = None
+
+
+class ImportReq(BaseModel):
+    contacts: list[dict] | None = None
+    batch_id: str | None = None
+    mode: str = "append"               # append | replace
+    skip_duplicates: bool = True
+    udid: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# 工具
+# ---------------------------------------------------------------------------
+def _resolve_contacts(req) -> list[dict]:
+    if getattr(req, "contacts", None):
+        return req.contacts
+    bid = getattr(req, "batch_id", None)
+    if bid:
+        return store.load_batch(bid)
+    raise HTTPException(400, "缺少 contacts 或 batch_id")
+
+
+def _device_snapshot(udid: str | None = None) -> tuple[set[str], set[str], dict]:
+    """备份一次设备通讯录并返回 (号码键集合, 姓名集合, 统计)。"""
+    work = store.work_dir()
+    log("info", "正在读取设备通讯录…")
+    db_path = device.backup_contacts(work, udid=udid)
+    if not db_path:
+        log("warn", "未取到通讯录数据库，按空通讯录处理")
+        return set(), set(), {"persons": 0, "phones": 0, "emails": 0}
+    with AddressBookDB(db_path) as ab:
+        stats = ab.stats()
+        idx = ab.phone_index()
+        names = {n for n in ab.name_set() if n}
+    log("info", f"设备通讯录：{stats['persons']} 位联系人 / {stats['phones']} 个号码")
+    return set(idx.keys()), names, stats
+
+
+def _backup_to_local(contacts: list[dict], tag: str = "") -> dict:
+    text = ""
+    try:
+        objs = [_dict_to_contact(c) for c in contacts]
+        text = V.contacts_to_vcf(objs)
+    except Exception:
+        text = ""
+    return store.save_backup(contacts, text, tag=tag)
+
+
+def _dict_to_contact(c: dict) -> G.Contact:
+    return G.Contact(
+        uid=c.get("uid") or "",
+        first_name=c.get("first_name") or "",
+        last_name=c.get("last_name") or "",
+        display_name=c.get("display_name") or "",
+        region=c.get("region") or "",
+        country_code=c.get("country_code") or "",
+        national=c.get("national") or "",
+        e164=c.get("e164") or "",
+        international=c.get("international") or "",
+        phone_raw=c.get("phone_raw") or c.get("e164") or "",
+        email=c.get("email") or "",
+        company=c.get("company") or "",
+        title=c.get("title") or "",
+        note=c.get("note") or "",
+    )
+
+
+# ---------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------
+@app.get("/api/health")
+def health():
+    return {"ok": True, "version": app.version, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+@app.get("/api/countries")
+def countries():
+    out = []
+    for region, meta in COUNTRY_META.items():
+        try:
+            gen = G.ContactGenerator(G.GenOptions(regions=[region], count=1))
+            seg = gen.segment_of(region)
+            cc = seg.country_code if seg else 0
+        except Exception:
+            cc = 0
+        if not cc:
+            continue
+        out.append({"region": region, "name": meta["name"], "flag": meta["flag"],
+                    "code": f"+{cc}", "cc": cc})
+    out.sort(key=lambda x: (x["region"] != "CN", x["name"]))
+    return {"countries": out, "count": len(out)}
+
+
+@app.post("/api/generate")
+def generate(req: GenReq):
+    if req.count <= 0 or req.count > 5000:
+        raise HTTPException(400, "数量需在 1..5000 之间")
+    opts = G.GenOptions(
+        regions=req.regions or ["CN"],
+        count=req.count,
+        count_mode=req.count_mode,
+        number_type=req.number_type,
+        carrier_prefix=req.carrier_prefix,
+        with_email=req.with_email,
+        with_company=req.with_company,
+        with_note=req.with_note,
+        seed=req.seed,
+        unique=req.unique,
+    )
+    gen = G.ContactGenerator(opts)
+    contacts = [c.to_dict() for c in gen.generate()]
+    if not contacts:
+        raise HTTPException(500, "生成失败：该国家/地区无可用号段")
+    bid = store.save_batch(contacts, meta={"regions": req.regions, "count": req.count})
+    log("info", f"生成 {len(contacts)} 条联系人（{','.join(req.regions)}）批次 {bid}")
+    return {"batch_id": bid, "count": len(contacts), "contacts": contacts}
+
+
+@app.post("/api/preview")
+def preview(req: GenReq):
+    req.count = max(1, min(req.count, 200))
+    opts = G.GenOptions(**req.model_dump())
+    gen = G.ContactGenerator(opts)
+    contacts = [c.to_dict() for c in gen.generate()]
+    return {"count": len(contacts), "contacts": contacts}
+
+
+@app.get("/api/batches")
+def batches():
+    return {"batches": store.list_batches()}
+
+
+@app.get("/api/batches/{bid}")
+def batch_detail(bid: str):
+    try:
+        contacts = store.load_batch(bid)
+    except FileNotFoundError:
+        raise HTTPException(404, "批次不存在")
+    return {"batch_id": bid, "count": len(contacts), "contacts": contacts}
+
+
+@app.post("/api/export")
+def export_vcf(req: ExportReq):
+    contacts = _resolve_contacts(req)
+    objs = [_dict_to_contact(c) for c in contacts]
+    text = V.contacts_to_vcf(objs)
+    path = os.path.join(store.work_dir(), "contacts.vcf")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    log("info", f"导出 vCard {len(objs)} 条 -> {path}")
+    return {"path": path, "count": len(objs), "text": text}
+
+
+@app.post("/api/dedupe")
+def dedupe(req: DedupeReq):
+    contacts = _resolve_contacts(req)
+    dev_p, dev_n, stats = (set(), set(), {"persons": 0})
+    if req.use_device:
+        try:
+            dev_p, dev_n, stats = _device_snapshot(req.udid)
+        except Exception as e:
+            log("warn", f"读取设备通讯录失败，跳过设备去重: {e}")
+    res = store.dedupe(contacts, dev_p, dev_n, use_history=req.use_history)
+    return {
+        "total": len(contacts),
+        "unique": len(res["kept"]),
+        "duplicates": len(contacts) - len(res["kept"]),
+        "reasons": res["reasons"],
+        "device": stats,
+        "history": store.history_stats(),
+        "dropped": res["dropped"][:200],
+    }
+
+
+@app.post("/api/backup")
+def backup_device(udid: str | None = None):
+    try:
+        dev_p, dev_n, stats = _device_snapshot(udid)
+    except Exception as e:
+        raise HTTPException(500, f"备份失败: {e}")
+    work = store.work_dir()
+    db_path = device.backup_contacts(work, udid=udid)
+    if not db_path:
+        raise HTTPException(500, "未取到通讯录数据库")
+    with AddressBookDB(db_path) as ab:
+        rows = ab.list_contacts()
+    enriched = []
+    for r in rows:
+        ph = r["phones"][0] if r["phones"] else ""
+        extra = r["phones"][1] if len(r["phones"]) > 1 else ""
+        d = {
+            "uid": "", "first_name": r["first"], "last_name": r["last"],
+            "display_name": r["name"], "region": "", "country_code": "",
+            "national": extra or ph, "e164": ph, "international": ph,
+            "phone_raw": ph, "email": r["emails"][0] if r["emails"] else "",
+            "company": r["organization"], "title": "", "note": r["note"],
+        }
+        enr = extra if extra else ph
+        text = V.contact_to_vcard(_dict_to_contact({**d, "phone_raw": enr, "e164": enr}))
+        enriched.append({"contact": d, "vcard": text})
+    contacts = [e["contact"] for e in enriched]
+    vcf = "\r\n".join(e["vcard"] for e in enriched) + "\r\n" if enriched else ""
+    rec = store.save_backup(contacts, vcf, tag="device")
+    log("info", f"已备份设备通讯录 {len(contacts)} 条 -> {rec['id']}")
+    return {"backup_id": rec["id"], "count": len(contacts), "stats": stats,
+            "vcf": rec["vcf"], "contacts": contacts}
+
+
+@app.get("/api/backups")
+def list_backups():
+    return {"backups": store.list_backups()}
+
+
+@app.get("/api/backups/{bid}")
+def get_backup(bid: str):
+    try:
+        d = store.load_backup(bid)
+    except FileNotFoundError:
+        raise HTTPException(404, "备份不存在")
+    return d
+
+
+@app.post("/api/clear")
+def clear_device(udid: str | None = None):
+    """清空设备通讯录 —— 交给设备端 Agent 执行。"""
+    info = device.ping_agent(udid)
+    if not info or not info.get("ok"):
+        raise HTTPException(
+            503,
+            "设备端 Agent 未运行。请先在 iPhone 上打开「通讯录工坊」App 并保持前台。",
+        )
+    try:
+        res = device.agent_request("POST", "/clear", {}, timeout=300, udid=udid)
+    except Exception as e:
+        raise HTTPException(500, f"清空失败: {e}")
+    log("info", f"设备通讯录已清空: {res}")
+    return res
+
+
+@app.post("/api/import")
+def import_contacts(req: ImportReq):
+    contacts = _resolve_contacts(req)
+    if not contacts:
+        raise HTTPException(400, "没有可导入的联系人")
+
+    dev_p, dev_n, dstats = (set(), set(), {"persons": 0, "phones": 0})
+    try:
+        dev_p, dev_n, dstats = _device_snapshot(req.udid)
+    except Exception as e:
+        log("warn", f"读取设备通讯录失败: {e}")
+
+    res = store.dedupe(contacts, dev_p, dev_n, use_history=True) if req.skip_duplicates else {
+        "kept": contacts, "dropped": [], "reasons": {}}
+    kept = res["kept"]
+    log("info", f"去重后待导入 {len(kept)} 条（丢弃 {len(contacts) - len(kept)} 条）")
+    if not kept:
+        return {"ok": True, "imported": 0, "skipped": len(contacts) - len(kept),
+                "reasons": res["reasons"], "message": "全部重复，无需导入"}
+
+    info = device.ping_agent(req.udid)
+    if not info or not info.get("ok"):
+        raise HTTPException(
+            503,
+            "设备端 Agent 未运行。请先在 iPhone 上打开「通讯录工坊」App 并保持前台。",
+        )
+
+    payload = {
+        "mode": req.mode,
+        "skip_duplicates": False,
+        "contacts": [
+            {
+                "first": c.get("first_name", ""),
+                "last": c.get("last_name", ""),
+                "display": c.get("display_name", ""),
+                "phone": c.get("phone_raw") or c.get("e164", ""),
+                "phone_alt": c.get("e164", ""),
+                "email": c.get("email", ""),
+                "company": c.get("company", ""),
+                "title": c.get("title", ""),
+                "note": c.get("note", ""),
+            } for c in kept
+        ],
+    }
+    try:
+        result = device.agent_request("POST", "/import", payload, timeout=900, udid=req.udid)
+    except Exception as e:
+        raise HTTPException(500, f"导入失败: {e}")
+
+    if result.get("ok"):
+        store.remember(kept)
+        log("info", f"导入完成: {result}")
+    else:
+        log("error", f"导入出错: {result}")
+    result["skipped"] = len(contacts) - len(kept)
+    result["reasons"] = res["reasons"]
+    return result
+
+
+@app.get("/api/device")
+def get_device(udid: str | None = None):
+    try:
+        devs = device.list_devices()
+    except Exception as e:
+        return {"connected": False, "error": str(e), "devices": []}
+    if not devs:
+        return {"connected": False, "devices": []}
+    target = None
+    if udid:
+        target = next((d for d in devs if d["udid"] == udid), None)
+    if target is None:
+        target = device._pick(devs)
+    if target is None:
+        return {"connected": False, "devices": devs}
+    agent = device.ping_agent(target["udid"])
+    return {
+        "connected": True,
+        "device": target,
+        "devices": devs,
+        "agent": {
+            "running": bool(agent and agent.get("ok")),
+            "info": agent or {},
+            "bundle_id": AGENT_BUNDLE_ID,
+        },
+    }
+
+
+@app.get("/api/devices")
+def list_devices():
+    try:
+        return {"devices": device.list_devices()}
+    except Exception as e:
+        return {"devices": [], "error": str(e)}
+
+
+@app.get("/api/device/agent")
+def agent_probe(udid: str | None = None):
+    info = device.ping_agent(udid)
+    return {"running": bool(info and info.get("ok")), "info": info or {}}
+
+
+@app.post("/api/device/restart")
+def restart_device(udid: str | None = None):
+    try:
+        device.restart_device(udid)
+        return {"ok": True}
+    except Exception as e:
+        raise HTTPException(500, f"重启失败: {e}")
+
+
+@app.get("/api/history")
+def history():
+    return store.history_stats()
+
+
+@app.post("/api/history/clear")
+def clear_history():
+    store.forget_all_history()
+    log("info", "已清空去重历史")
+    return {"ok": True}
+
+
+@app.get("/api/download")
+def download(path: str):
+    if not os.path.exists(path):
+        raise HTTPException(404, "文件不存在")
+    return FileResponse(path, filename=os.path.basename(path))
+
+
+# ---------------------------------------------------------------------------
+# WebSocket 日志
+# ---------------------------------------------------------------------------
+@app.websocket("/ws/logs")
+async def ws_logs(ws: WebSocket):
+    await ws.accept()
+    q: queue.Queue = queue.Queue(maxsize=2000)
+    with _log_lock:
+        _log_subscribers.add(q)
+    try:
+        while True:
+            try:
+                item = await asyncio.get_event_loop().run_in_executor(
+                    None, lambda: q.get(timeout=1.0))
+                await ws.send_text(json.dumps(item, ensure_ascii=False))
+            except asyncio.TimeoutError:
+                await ws.send_text(json.dumps({"t": "", "level": "ping", "msg": ""}))
+            except Exception:
+                await asyncio.sleep(1.0)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        with _log_lock:
+            _log_subscribers.discard(q)
+
+
+# ---------------------------------------------------------------------------
+# 静态前端
+# ---------------------------------------------------------------------------
+if os.path.isdir(WEB_DIR):
+    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+
+
+def main():
+    import uvicorn
+    port = int(os.environ.get("DSH_PORT", "8731"))
+    log("info", f"后端启动于 http://127.0.0.1:{port}")
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

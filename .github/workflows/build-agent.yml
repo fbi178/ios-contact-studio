@@ -1,0 +1,74 @@
+name: Build ContactStudio Agent (.tipa)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios-agent/**'
+      - '.github/workflows/build-agent.yml'
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build (arm64, unsigned)
+        working-directory: ios-agent
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ContactStudioAgent.xcodeproj \
+            -scheme ContactStudioAgent \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          find build -name "*.app" -maxdepth 6 -print
+
+      - name: Package as .tipa (TrollStore format)
+        working-directory: ios-agent
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build -name "ContactStudioAgent.app" -type d | head -n 1)
+          echo "APP_PATH=$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          # 注入 entitlements（TrollStore 会保留并生效）
+          if command -v ldid >/dev/null 2>&1; then
+            ldid -SSources/agent.entitlements Payload/ContactStudioAgent.app/ContactStudioAgent
+          else
+            echo "ldid 不存在，尝试安装"
+            brew install ldid 2>/dev/null || true
+            if command -v ldid >/dev/null 2>&1; then
+              ldid -SSources/agent.entitlements Payload/ContactStudioAgent.app/ContactStudioAgent
+            fi
+          fi
+          zip -qry ContactStudioAgent.tipa Payload
+          ls -lh ContactStudioAgent.tipa
+          shasum -a 256 ContactStudioAgent.tipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ContactStudioAgent-tipa
+          path: ios-agent/ContactStudioAgent.tipa
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          echo "### 构建完成" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "1. 下载 artifact \`ContactStudioAgent-tipa\`" >> $GITHUB_STEP_SUMMARY
+          echo "2. 传到 iPhone，用 TrollStore 打开安装" >> $GITHUB_STEP_SUMMARY
+          echo "3. 打开「通讯录工坊」App，保持运行" >> $GITHUB_STEP_SUMMARY
+          echo "4. PC 端工具即可通过 USB 调用" >> $GITHUB_STEP_SUMMARY

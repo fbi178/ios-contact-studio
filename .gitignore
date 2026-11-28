@@ -1,0 +1,38 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+backend/data/
+backend/data_test/
+
+# ===== 便携运行时（体积大，用 scripts/build_runtime.py 生成）=====
+runtime/
+python-*-embed-amd64.zip
+
+# ===== Node / Electron =====
+node_modules/
+desktop/dist/
+desktop/build/
+package-lock.json
+
+# ===== 临时文件 =====
+*.log
+/_diag*.py
+/_selftest.py
+/_test_*.py
+/_probe*.py
+/_e2e.py
+_snap_*/
+_test_*/
+_x.err
+_x.out
+_v.json
+_shot.png
+*.tmp
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+desktop.ini

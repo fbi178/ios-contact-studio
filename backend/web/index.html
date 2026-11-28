@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>通讯录工坊 · iOS</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+  <!-- 侧栏 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">Y</div>
+      <div class="brand-text">
+        <h1>通讯录工坊</h1>
+        <span>iOS Contact Studio</span>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="generate">
+        <span class="ico">✦</span>生成通讯录
+      </button>
+      <button class="nav-item" data-view="import">
+        <span class="ico">↧</span>导入设备
+      </button>
+      <button class="nav-item" data-view="device">
+        <span class="ico">◉</span>设备管理
+      </button>
+      <button class="nav-item" data-view="backup">
+        <span class="ico">⎘</span>备份还原
+      </button>
+    </nav>
+
+    <div class="device-card" id="deviceCard">
+      <div class="dc-row">
+        <span class="dot" id="devDot"></span>
+        <span id="devName">检测中…</span>
+      </div>
+      <div class="dc-sub" id="devSub">—</div>
+      <div class="dc-sub" id="agentSub">Agent 未连接</div>
+    </div>
+
+    <div class="sidebar-foot">
+      <button class="link-btn" id="btnRefreshDevice">刷新设备</button>
+    </div>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <header class="topbar">
+      <h2 id="pageTitle">生成通讯录</h2>
+      <div class="top-actions">
+        <span class="pill" id="countPill">0 条</span>
+        <button class="btn ghost" id="btnLogToggle">日志</button>
+      </div>
+    </header>
+
+    <!-- 生成 -->
+    <section class="view active" id="view-generate">
+      <div class="grid2">
+        <div class="panel">
+          <h3>国家 / 地区与号段</h3>
+          <p class="hint">号码由 libphonenumber 官方号段元数据实时采样，落在真实运营商号段内。</p>
+          <div class="field">
+            <label>快捷选择</label>
+            <div class="chips" id="quickRegions"></div>
+          </div>
+          <div class="field">
+            <label>全部地区 <span class="muted" id="regionCount"></span></label>
+            <input type="text" id="regionSearch" placeholder="搜索国家或区号…">
+            <div class="region-list" id="regionList"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>数量与选项</h3>
+          <div class="field">
+            <label>生成数量</label>
+            <input type="number" id="count" value="100" min="1" max="5000">
+          </div>
+          <div class="field">
+            <label>分配方式</label>
+            <div class="segmented" id="countMode">
+              <button class="seg active" data-val="total">总数均分</button>
+              <button class="seg" data-val="per_region">每国各生成</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>号码类型</label>
+            <div class="segmented" id="numberType">
+              <button class="seg active" data-val="mobile">手机号</button>
+              <button class="seg" data-val="any">任意有效号</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>号段前缀过滤 <span class="muted">可选，如 138</span></label>
+            <input type="text" id="prefix" placeholder="留空则不限">
+          </div>
+          <div class="field row">
+            <label class="check"><input type="checkbox" id="withEmail"> 生成邮箱</label>
+            <label class="check"><input type="checkbox" id="withCompany"> 生成公司</label>
+            <label class="check"><input type="checkbox" id="withNote" checked> 写入备注</label>
+          </div>
+          <div class="field">
+            <label>随机种子 <span class="muted">可选，用于复现</span></label>
+            <input type="text" id="seed" placeholder="留空则每次不同">
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="btnGenerate">生成</button>
+            <button class="btn ghost" id="btnExportVcf">导出 vCard</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel table-panel">
+        <div class="panel-head">
+          <h3>生成结果</h3>
+          <div class="filters">
+            <input type="text" id="previewSearch" placeholder="搜索姓名或号码…">
+            <select id="previewRegion"><option value="">全部地区</option></select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="contactTable">
+            <thead>
+              <tr><th>#</th><th>姓名</th><th>号码</th><th>国家</th><th>邮箱</th><th>备注</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 导入 -->
+    <section class="view" id="view-import">
+      <div class="grid2">
+        <div class="panel">
+          <h3>导入前检查</h3>
+          <p class="hint">导入前会先备份设备通讯录，逐条比对号码与姓名，彻底避免重复。</p>
+          <div class="field">
+            <label>数据来源</label>
+            <select id="importSource">
+              <option value="current">当前生成结果</option>
+              <option value="batch">历史批次</option>
+              <option value="file">本地 vCard 文件</option>
+            </select>
+          </div>
+          <div class="field" id="batchPick" style="display:none">
+            <label>选择批次</label>
+            <select id="batchSelect"></select>
+          </div>
+          <div class="field row">
+            <label class="check"><input type="checkbox" id="checkDeviceDup" checked> 比对设备已有联系人</label>
+            <label class="check"><input type="checkbox" id="checkHistoryDup" checked> 比对历史导入记录</label>
+          </div>
+          <div class="actions">
+            <button class="btn" id="btnDedupeCheck">开始查重</button>
+          </div>
+          <div class="stats" id="dedupeStats"></div>
+        </div>
+
+        <div class="panel">
+          <h3>写入设备</h3>
+          <div class="field">
+            <label>写入方式</label>
+            <div class="segmented" id="importMode">
+              <button class="seg active" data-val="append">追加（保留原有）</button>
+              <button class="seg" data-val="replace">覆盖（先清空）</button>
+            </div>
+          </div>
+          <div class="warn-box" id="replaceWarn" style="display:none">
+            覆盖模式会先清空设备上全部联系人，此操作不可撤销。建议先备份。
+          </div>
+          <div class="field row">
+            <label class="check"><input type="checkbox" id="skipDupOnImport" checked> 写入时再次跳过重复</label>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="btnImport">开始导入</button>
+            <button class="btn ghost" id="btnClearDevice">清空设备通讯录</button>
+          </div>
+          <div class="progress" id="importProgress" style="display:none">
+            <div class="bar"><i></i></div>
+            <span>正在写入…</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 设备 -->
+    <section class="view" id="view-device">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>设备信息</h3>
+          <div class="actions-inline">
+            <button class="btn ghost" id="btnProbeAgent">探测 Agent</button>
+            <button class="btn ghost" id="btnRestartDevice">重启设备</button>
+          </div>
+        </div>
+        <div class="kv" id="deviceKv"><div class="empty">未检测到设备</div></div>
+      </div>
+
+      <div class="panel">
+        <h3>设备端 App</h3>
+        <p class="hint">
+          需要先在 iPhone 上安装「通讯录工坊」设备端 App（TrollStore 安装），
+          打开后保持运行，PC 才能通过 USB 调用它写入通讯录。
+        </p>
+        <div class="steps">
+          <div class="step"><b>1</b> 在 GitHub Actions 构建 .tipa</div>
+          <div class="step"><b>2</b> 用 TrollStore 安装并打开</div>
+          <div class="step"><b>3</b> 回到此处点「探测 Agent」</div>
+        </div>
+        <div class="kv" id="agentKv"><div class="empty">尚未探测</div></div>
+      </div>
+    </section>
+
+    <!-- 备份 -->
+    <section class="view" id="view-backup">
+      <div class="grid2">
+        <div class="panel">
+          <h3>备份设备通讯录</h3>
+          <p class="hint">通过 MobileBackup2 只读拉取通讯录数据库，不修改设备任何内容。</p>
+          <div class="actions">
+            <button class="btn primary" id="btnBackup">立即备份</button>
+          </div>
+          <div class="kv" id="backupResult"></div>
+        </div>
+        <div class="panel">
+          <h3>备份档案</h3>
+          <div class="list" id="backupList"><div class="empty">暂无备份</div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 日志抽屉 -->
+<div class="drawer" id="logDrawer">
+  <div class="drawer-head">
+    <h3>运行日志</h3>
+    <button class="icon-btn" id="btnLogClose">×</button>
+  </div>
+  <div class="drawer-body" id="logBody"></div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
