@@ -86,7 +86,7 @@
     y += 26;
 
     self.countField = [[UITextField alloc] initWithFrame:CGRectMake(pad, y, 100, 34)];
-    self.countField.borderStyle = UITextFieldBorderStyleRoundedRect;
+    self.countField.borderStyle = UITextBorderStyleRoundedRect;
     self.countField.keyboardType = UIKeyboardTypeNumberPad;
     self.countField.text = @"100";
     self.countField.textAlignment = NSTextAlignmentCenter;
@@ -305,7 +305,7 @@
     CSContactGenerator *g = [CSContactGenerator shared];
     CSSegmentDB *s = [CSSegmentDB shared];
     self.statLabel.text = [NSString stringWithFormat:
-        @"号段库 %ld 国 · 姓名库 %ld 语种\n邮箱组合 %,ld · 公司组合 %,ld",
+        @"号段库 %ld 国 · 姓名库 %ld 语种\n邮箱组合 %ld · 公司组合 %ld",
         (long)s.countryCount, (long)g.languageCount,
         (long)g.emailComboCount, (long)g.companyComboCount];
 }
