@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, asdict
 import phonenumbers
 from phonenumbers import PhoneNumberType, PhoneNumberFormat, PhoneMetadata
 
-from .segment_sampler import RegexSampler, COUNTRY_META
+from .segment_sampler import RegexSampler
 
 # --------------------------------------------------------------------------
 # 姓名池：覆盖主要区域，可用 Faker 补充，缺失时用内置池保证一定能生成
