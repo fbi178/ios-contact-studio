@@ -432,9 +432,15 @@ class DeviceManager:
         return out
 
     # ---------------- 只读备份 ----------------
-    def backup_contacts(self, work_dir: str, udid: str | None = None) -> str | None:
-        """仅备份通讯录数据库，返回拉回后的 db 路径。"""
-        return self.run(self._backup_contacts(work_dir, udid), timeout=600)
+    def backup_contacts(self, work_dir: str, udid: str | None = None,
+                        timeout: float = 45.0) -> str | None:
+        """仅备份通讯录数据库，返回拉回后的 db 路径。
+
+        超时默认 45 秒：实测 iOS 16.3.1 上 MobileBackup2 会挂在
+        90 秒后抛 ConnectionTerminatedError，没必要让用户等那么久。
+        真正稳的路径是 Agent 的 /contacts，见 server._agent_export。
+        """
+        return self.run(self._backup_contacts(work_dir, udid), timeout=timeout)
 
     async def _backup_contacts(self, work_dir: str, udid: str | None = None) -> str | None:
         udid = self._resolve(udid)
