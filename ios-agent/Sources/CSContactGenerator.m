@@ -265,20 +265,27 @@ static NSInteger CSRandomInt(NSInteger lo, NSInteger hi) {
 
 #pragma mark - 号码格式化
 
-/// 简单分组：4-3-4 或 3-4-4，按长度自适应
+/// 按长度自适应分组。各国号长差异很大（CK 5 位、CN 11 位），
+/// 不能只用一种格式，否则短号会被拆错。
 - (NSString *)formatNational:(NSString *)digits {
     NSUInteger n = digits.length;
-    if (n == 11) {
-        return [NSString stringWithFormat:@"%@ %@ %@",
-                [digits substringWithRange:NSMakeRange(0, 3)],
-                [digits substringWithRange:NSMakeRange(3, 4)],
-                [digits substringWithRange:NSMakeRange(7, 4)]];
+    if (n <= 5) {
+        return digits;   // 太短不分组，如库克群岛 5 位
     }
-    if (n == 10) {
-        return [NSString stringWithFormat:@"%@ %@ %@",
+    if (n == 6) {
+        return [NSString stringWithFormat:@"%@ %@",
                 [digits substringWithRange:NSMakeRange(0, 3)],
-                [digits substringWithRange:NSMakeRange(3, 3)],
-                [digits substringWithRange:NSMakeRange(6, 4)]];
+                [digits substringWithRange:NSMakeRange(3, 3)]];
+    }
+    if (n == 7) {
+        return [NSString stringWithFormat:@"%@ %@",
+                [digits substringWithRange:NSMakeRange(0, 3)],
+                [digits substringWithRange:NSMakeRange(3, 4)]];
+    }
+    if (n == 8) {
+        return [NSString stringWithFormat:@"%@ %@",
+                [digits substringWithRange:NSMakeRange(0, 4)],
+                [digits substringWithRange:NSMakeRange(4, 4)]];
     }
     if (n == 9) {
         return [NSString stringWithFormat:@"%@ %@ %@",
@@ -286,12 +293,22 @@ static NSInteger CSRandomInt(NSInteger lo, NSInteger hi) {
                 [digits substringWithRange:NSMakeRange(3, 3)],
                 [digits substringWithRange:NSMakeRange(6, 3)]];
     }
-    if (n > 11) {
-        return [NSString stringWithFormat:@"%@ %@",
-                [digits substringToIndex:4],
-                [digits substringFromIndex:4]];
+    if (n == 10) {
+        return [NSString stringWithFormat:@"%@ %@ %@",
+                [digits substringWithRange:NSMakeRange(0, 3)],
+                [digits substringWithRange:NSMakeRange(3, 3)],
+                [digits substringWithRange:NSMakeRange(6, 4)]];
     }
-    return digits;
+    if (n == 11) {
+        return [NSString stringWithFormat:@"%@ %@ %@",
+                [digits substringWithRange:NSMakeRange(0, 3)],
+                [digits substringWithRange:NSMakeRange(3, 4)],
+                [digits substringWithRange:NSMakeRange(7, 4)]];
+    }
+    // 12 位以上：前 4 位 + 其余
+    return [NSString stringWithFormat:@"%@ %@",
+            [digits substringToIndex:4],
+            [digits substringFromIndex:4]];
 }
 
 #pragma mark - 生成
