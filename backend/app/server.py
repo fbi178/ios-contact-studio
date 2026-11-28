@@ -41,6 +41,7 @@ from . import generator as G
 from . import qrgen
 from . import vcard as V
 from .abdb import AddressBookDB
+from .countries import CONTINENTS, all_countries, group_by_continent
 from .device import DeviceManager, DeviceError, AGENT_BUNDLE_ID, TASK_DIR
 from .segment_sampler import COUNTRY_META
 from .store import Store
@@ -200,20 +201,23 @@ def health():
 
 @app.get("/api/countries")
 def countries():
-    out = []
-    for region, meta in COUNTRY_META.items():
-        try:
-            gen = G.ContactGenerator(G.GenOptions(regions=[region], count=1))
-            seg = gen.segment_of(region)
-            cc = seg.country_code if seg else 0
-        except Exception:
-            cc = 0
-        if not cc:
-            continue
-        out.append({"region": region, "name": meta["name"], "flag": meta["flag"],
-                    "code": f"+{cc}", "cc": cc})
-    out.sort(key=lambda x: (x["region"] != "CN", x["name"]))
-    return {"countries": out, "count": len(out)}
+    """全部国家/地区，按七大洲分组。
+
+    数据来源为 libphonenumber 的 245 个 region，
+    国旗由 ISO 代码实时计算（不会出现半个字符）。
+    """
+    all_c = all_countries()
+    groups = group_by_continent(all_c)
+    return {
+        "countries": all_c,
+        "continents": groups,
+        "count": len(all_c),
+        "continent_count": len(groups),
+        "continent_meta": [
+            {"key": k, "name": v["name"], "en": v["en"], "icon": v["icon"]}
+            for k, v in CONTINENTS.items()
+        ],
+    }
 
 
 @app.post("/api/generate")
