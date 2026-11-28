@@ -4,13 +4,13 @@
 #import "AppDelegate.h"
 #import "CSHTTPServer.h"
 #import "CSAddressBook.h"
+#import "CSSegmentDB.h"
+#import "CSContactGenerator.h"
 #import "CSStatusViewController.h"
+#import "CSGenerateViewController.h"
 
-// 后台保活任务的 id。用静态变量而非 __block，
-// 避免 block 持有自身变量造成的生命周期混乱。
-// 注意：不能用 static ... = UIBackgroundTaskInvalid 初始化 —— 它不是编译期常量，
-// 会报 "initializer element is not a compile-time constant"。
-// 静态变量默认零初始化，UIBackgroundTaskInvalid 恰好也是 0，语义一致。
+// 后台保活任务的 id。
+// 注意：不能用 static ... = UIBackgroundTaskInvalid 初始化 —— 它不是编译期常量。
 static UIBackgroundTaskIdentifier sBgTask;
 
 @implementation AppDelegate
@@ -19,12 +19,28 @@ static UIBackgroundTaskIdentifier sBgTask;
 didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     NSLog(@"[ContactStudio] launch begin");
 
+    // 先加载数据，任何一侧失败都不影响 HTTP 服务与导出/清空功能
+    BOOL segOK = [[CSSegmentDB shared] load];
+    NSError *genErr = nil;
+    BOOL genOK = [[CSContactGenerator shared] loadWithError:&genErr];
+    NSLog(@"[ContactStudio] 号段库=%@(%ld 国)  姓名库=%@(%ld 语种)",
+          segOK ? @"OK" : @"FAIL",
+          (long)[CSSegmentDB shared].countryCount,
+          genOK ? @"OK" : @"FAIL",
+          (long)[CSContactGenerator shared].languageCount);
+
     self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
 
-    CSStatusViewController *vc = [[CSStatusViewController alloc] init];
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:vc];
-    nav.navigationBar.translucent = NO;
-    self.window.rootViewController = nav;
+    CSGenerateViewController *genVC = [[CSGenerateViewController alloc] init];
+    CSStatusViewController *statusVC = [[CSStatusViewController alloc] init];
+
+    UITabBarController *tab = [[UITabBarController alloc] init];
+    tab.viewControllers = @[
+        [[UINavigationController alloc] initWithRootViewController:genVC],
+        [[UINavigationController alloc] initWithRootViewController:statusVC],
+    ];
+    tab.selectedIndex = 0;
+    self.window.rootViewController = tab;
     [self.window makeKeyAndVisible];
     NSLog(@"[ContactStudio] UI ready");
 
@@ -32,7 +48,6 @@ didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     BOOL ok = [[CSHTTPServer shared] startOnPort:8899];
     NSLog(@"[ContactStudio] HTTP server start = %@", ok ? @"YES" : @"NO");
 
-    // 后台保活：允许长时间驻留，避免 PC 调用时被挂起
     [[UIApplication sharedApplication] setIdleTimerDisabled:YES];
 
     NSLog(@"[ContactStudio] launch done");
