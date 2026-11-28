@@ -317,9 +317,9 @@ static NSString *CSNormalizeName(NSString *name) {
             }
             if (email.length) {
                 ABMutableMultiValueRef mv = ABMultiValueCreateMutable(kABMultiStringPropertyType);
+                // 邮箱标签用系统常量，保证 iOS 通讯录里显示为「住宅」
                 ABMultiValueAddValueAndLabel(mv, (__bridge CFTypeRef)email,
-                                             kABPersonHomePageLabel ? (__bridge CFStringRef)@"home" : (__bridge CFStringRef)@"home",
-                                             NULL);
+                                             kABHomeLabel, NULL);
                 ABRecordSetValue(person, kABPersonEmailProperty, mv, NULL);
                 CFRelease(mv);
             }
