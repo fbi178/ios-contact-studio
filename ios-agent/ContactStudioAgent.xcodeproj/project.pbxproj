@@ -26,12 +26,12 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		C50000000000000000000000 /* CSGenerateViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Sources/CSGenerateViewController.h; sourceTree = "<group>"; };
-		C60000000000000000000000 /* CSGenerateViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Sources/CSGenerateViewController.m; sourceTree = "<group>"; };
-		C1000000000000000001 /* CSSegmentDB.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Sources/CSSegmentDB.h; sourceTree = "<group>"; };
-		C1000000000000000002 /* CSSegmentDB.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Sources/CSSegmentDB.m; sourceTree = "<group>"; };
-		C1000000000000000003 /* CSContactGenerator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Sources/CSContactGenerator.h; sourceTree = "<group>"; };
-		C1000000000000000004 /* CSContactGenerator.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Sources/CSContactGenerator.m; sourceTree = "<group>"; };
+		C50000000000000000000000 /* CSGenerateViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSGenerateViewController.h; sourceTree = "<group>"; };
+		C60000000000000000000000 /* CSGenerateViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSGenerateViewController.m; sourceTree = "<group>"; };
+		C1000000000000000001 /* CSSegmentDB.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSegmentDB.h; sourceTree = "<group>"; };
+		C1000000000000000002 /* CSSegmentDB.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSSegmentDB.m; sourceTree = "<group>"; };
+		C1000000000000000003 /* CSContactGenerator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSContactGenerator.h; sourceTree = "<group>"; };
+		C1000000000000000004 /* CSContactGenerator.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSContactGenerator.m; sourceTree = "<group>"; };
 		C3000000000000000001 /* segments.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/segments.json"; sourceTree = "<group>"; };
 		C3000000000000000002 /* names.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "Resources/names.json"; sourceTree = "<group>"; };
 		A2000000000000000000001 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
