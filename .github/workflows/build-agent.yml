@@ -9,14 +9,26 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    # 注意：本仓库账户不支持 macos-14 标签（会立即 cancelled，
+    # 报 "The configuration 'macos-14-arm64-us-default' is not supported"）。
+    # 实测可用：macos-latest / macos-15。
+    runs-on: macos-latest
+    timeout-minutes: 30
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Show toolchain
         run: |
+          sw_vers
           xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
           xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install ldid
+        run: |
+          brew install ldid || true
+          ldid -v 2>&1 | head -n 2 || echo "ldid 将使用备选方案"
 
       - name: Build (arm64, unsigned)
         working-directory: ios-agent
@@ -33,27 +45,43 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build
-          find build -name "*.app" -maxdepth 6 -print
+          echo "--- 产物 ---"
+          find build -name "*.app" -maxdepth 7 -print
 
       - name: Package as .tipa (TrollStore format)
         working-directory: ios-agent
         run: |
           set -euo pipefail
           APP_PATH=$(find build -name "ContactStudioAgent.app" -type d | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "::error::未找到 ContactStudioAgent.app"
+            exit 1
+          fi
           echo "APP_PATH=$APP_PATH"
+          ls -la "$APP_PATH"
+
+          rm -rf Payload ContactStudioAgent.tipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          # 注入 entitlements（TrollStore 会保留并生效）
-          if command -v ldid >/dev/null 2>&1; then
-            ldid -SSources/agent.entitlements Payload/ContactStudioAgent.app/ContactStudioAgent
-          else
-            echo "ldid 不存在，尝试安装"
-            brew install ldid 2>/dev/null || true
-            if command -v ldid >/dev/null 2>&1; then
-              ldid -SSources/agent.entitlements Payload/ContactStudioAgent.app/ContactStudioAgent
-            fi
+
+          BIN="Payload/ContactStudioAgent.app/ContactStudioAgent"
+          if [ ! -f "$BIN" ]; then
+            echo "::error::可执行文件不存在: $BIN"
+            exit 1
           fi
+
+          # 注入 entitlements —— TrollStore 安装后会保留并生效，
+          # 这是跳过通讯录授权弹窗的关键。
+          if command -v ldid >/dev/null 2>&1; then
+            ldid -SSources/agent.entitlements "$BIN"
+            echo "--- 已注入 entitlements ---"
+            ldid -e "$BIN" | head -n 20
+          else
+            echo "::warning::ldid 不可用，tipa 将不带 entitlements（首次运行会弹授权）"
+          fi
+
           zip -qry ContactStudioAgent.tipa Payload
+          echo "--- 产物 ---"
           ls -lh ContactStudioAgent.tipa
           shasum -a 256 ContactStudioAgent.tipa
 
@@ -63,12 +91,15 @@ jobs:
           name: ContactStudioAgent-tipa
           path: ios-agent/ContactStudioAgent.tipa
           retention-days: 30
+          if-no-files-found: error
 
       - name: Summary
         run: |
-          echo "### 构建完成" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "1. 下载 artifact \`ContactStudioAgent-tipa\`" >> $GITHUB_STEP_SUMMARY
-          echo "2. 传到 iPhone，用 TrollStore 打开安装" >> $GITHUB_STEP_SUMMARY
-          echo "3. 打开「通讯录工坊」App，保持运行" >> $GITHUB_STEP_SUMMARY
-          echo "4. PC 端工具即可通过 USB 调用" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "### 构建完成"
+            echo ""
+            echo "1. 下载 artifact \`ContactStudioAgent-tipa\`"
+            echo "2. 传到 iPhone（微信/邮件/AirDrop），用 TrollStore 打开安装"
+            echo "3. 打开「通讯录工坊」App，保持运行"
+            echo "4. PC 端工具通过 USB 调用它写入通讯录"
+          } >> "$GITHUB_STEP_SUMMARY"
