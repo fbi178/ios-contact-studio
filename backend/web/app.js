@@ -75,7 +75,7 @@ $$('.nav-item').forEach(btn => {
     $$('.view').forEach(v => v.classList.remove('active'));
     $('#view-' + view).classList.add('active');
     $('#pageTitle').textContent = TITLES[view] || '';
-    if (view === 'device') refreshDevice();
+    if (view === 'device') { refreshDevice(); loadAgentQR(); }
     if (view === 'backup') loadBackups();
   });
 });
@@ -437,6 +437,62 @@ function renderAgentKv(a) {
 }
 
 $('#btnRefreshDevice').addEventListener('click', refreshDevice);
+
+/* ---------------- 安装包二维码 ---------------- */
+const QR_EC_CYCLE = ['M', 'Q', 'L', 'H'];
+let qrEcIndex = 0;
+
+async function loadAgentQR() {
+  const box = $('#qrCanvas');
+  const ec = QR_EC_CYCLE[qrEcIndex];
+  $('#qrEcBtn').textContent = 'EC: ' + ec;
+  try {
+    // 元信息 + SVG 并行取
+    const [info, svgResp] = await Promise.all([
+      api('/api/agent/qr-info?ec=' + ec),
+      fetch(API + '/api/agent/qr?ec=' + ec + '&scale=6'),
+    ]);
+    if (!svgResp.ok) throw new Error('HTTP ' + svgResp.status);
+    const svg = await svgResp.text();
+    box.innerHTML = svg;
+
+    $('#qrUrl').textContent = info.url;
+    const kb = (info.bytes / 1024).toFixed(1);
+    let meta = `版本 <b>v${info.version}</b> · ${info.size}×${info.size} · `
+             + `纠错 <b>${info.ec}</b> · 掩码 <b>${info.mask}</b><br>`
+             + `${info.chars} 字符 / ${info.bytes} 字节`;
+    if (info.version >= 8) {
+      meta += `<br><span class="warn">版本较高，建议适当放大屏幕或缩短链接</span>`;
+    }
+    $('#qrMeta').innerHTML = meta;
+  } catch (e) {
+    box.innerHTML = `<div class="qr-loading">生成失败<br>${escapeHtml(e.message)}</div>`;
+    $('#qrMeta').innerHTML = `<span class="warn">${escapeHtml(e.message)}</span>`;
+    logLine('error', '二维码生成失败: ' + e.message);
+  }
+}
+
+$('#qrEcBtn').addEventListener('click', () => {
+  qrEcIndex = (qrEcIndex + 1) % QR_EC_CYCLE.length;
+  loadAgentQR();
+});
+
+$('#qrCopyBtn').addEventListener('click', async () => {
+  const txt = $('#qrUrl').textContent || '';
+  if (!txt || txt === '—') return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast('链接已复制', 'ok');
+  } catch (e) {
+    // 剪贴板不可用时退回选中
+    const r = document.createRange();
+    r.selectNodeContents($('#qrUrl'));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    toast('已选中，按 Ctrl+C 复制');
+  }
+});
 $('#btnProbeAgent').addEventListener('click', async () => {
   try {
     const d = await api('/api/device/agent' + (state.udid ? '?udid=' + encodeURIComponent(state.udid) : ''));
