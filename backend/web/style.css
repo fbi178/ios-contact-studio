@@ -46,9 +46,8 @@ body {
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 18px; }
 .logo {
   width: 34px; height: 34px; border-radius: 9px;
-  background: linear-gradient(140deg, var(--accent), #7c5cff);
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 17px; color: #fff;
+  object-fit: cover; flex: 0 0 34px;
+  box-shadow: 0 2px 8px rgba(79,140,255,.28);
 }
 .brand-text h1 { font-size: 14px; font-weight: 600; letter-spacing: .3px; }
 .brand-text span { font-size: 10px; color: var(--fg3); letter-spacing: .5px; }
@@ -165,14 +164,56 @@ input[type=text]::placeholder { color: var(--fg3); }
   background: var(--bg); border: 1px solid var(--line);
   color: var(--fg2); font-size: 11.5px; cursor: pointer;
   transition: all .12s; font-family: inherit;
+  display: inline-flex; align-items: center; gap: 4px;
 }
+.chip .flag { margin-right: 3px; }
 .chip:hover { border-color: var(--accent); color: var(--fg); }
 .chip.on { background: rgba(79,140,255,.16); border-color: var(--accent); color: var(--accent); }
 
 .region-list {
-  max-height: 176px; overflow-y: auto; margin-top: 8px;
+  max-height: 230px; overflow-y: auto; margin-top: 8px;
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  scroll-behavior: smooth;
 }
+
+/* 大洲标签栏 */
+.continent-tabs {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  margin-top: 9px; margin-bottom: 2px;
+}
+.ctab {
+  padding: 4px 10px; border-radius: 14px;
+  background: var(--bg); border: 1px solid var(--line);
+  color: var(--fg3); font-size: 11px; cursor: pointer;
+  font-family: "Segoe UI", "Segoe UI Emoji", "Apple Color Emoji",
+               "Noto Color Emoji", "PingFang SC", "Microsoft YaHei", sans-serif;
+  transition: all .12s;
+  white-space: nowrap;
+}
+.ctab:hover { border-color: var(--fg3); color: var(--fg2); }
+.ctab.on {
+  background: rgba(79,140,255,.16);
+  border-color: var(--accent); color: var(--accent);
+  font-weight: 500;
+}
+
+/* 大洲分组标题（"全部"视图下出现） */
+.region-group-title {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 6px 3px;
+  font-size: 10.5px; color: var(--fg3);
+  border-bottom: 1px solid var(--line);
+  margin-top: 4px;
+  letter-spacing: .3px;
+  font-family: "Segoe UI", "Segoe UI Emoji", "Apple Color Emoji",
+               "Noto Color Emoji", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.region-group-title em {
+  font-style: normal; color: var(--fg3);
+  font-variant-numeric: tabular-nums; opacity: .75;
+}
+
 .region-item {
   display: flex; align-items: center; gap: 7px;
   padding: 6px 9px; border-radius: 7px;
@@ -182,6 +223,42 @@ input[type=text]::placeholder { color: var(--fg3); }
 }
 .region-item:hover { border-color: var(--line); color: var(--fg); }
 .region-item.on { background: rgba(79,140,255,.14); border-color: var(--accent); color: var(--accent); }
+/* 国旗 emoji 与多语种国家名需要专门的字体回退链。
+   之前只写中文字体，Chromium 找不到国旗字形就降级成 "CN" 两个字母方块。 */
+/* 国旗徽章
+   ---------------------------------------------------------------
+   不用 emoji 国旗：Windows Server / 部分 Win10 的 Segoe UI Emoji
+   不支持区域指示符合成，会退化成 "CN" 两个字母方块。
+   改用文字徽章 + 确定性配色，任何机器显示都一致。 */
+.flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  line-height: 1;
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #fff;
+  background: var(--fbg, #4a5568);
+  text-shadow: 0 1px 1px rgba(0,0,0,.25);
+  flex: 0 0 auto;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+}
+
+.region-item .rf {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.region-item .rn {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .region-item .cc { margin-left: auto; color: var(--fg3); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 
 .actions { display: flex; gap: 8px; margin-top: 14px; }
@@ -246,6 +323,9 @@ tbody tr:hover td { background: rgba(255,255,255,.02); color: var(--fg); }
 tbody td:nth-child(1) { color: var(--fg3); font-variant-numeric: tabular-nums; width: 46px; }
 tbody td:nth-child(3) { font-variant-numeric: tabular-nums; color: var(--fg); }
 
+/* 国旗列 */
+td.cty .flag { margin-right: 3px; }
+
 /* KV */
 .kv { font-size: 12px; }
 .kv-row {
@@ -298,22 +378,23 @@ tbody td:nth-child(3) { font-variant-numeric: tabular-nums; color: var(--fg); }
 .qr-side {
   flex: 1; min-width: 0;
   display: flex; flex-direction: column; gap: 9px;
+  padding-top: 2px;
 }
-.qr-url {
+.qr-name { display: flex; flex-direction: column; gap: 5px; }
+.qr-name b {
+  font-size: 12.5px; color: var(--fg); font-weight: 600;
   font-family: "Cascadia Mono", Consolas, monospace;
-  font-size: 10.5px; line-height: 1.65;
-  color: var(--fg2);
+  letter-spacing: .2px;
   word-break: break-all;
-  background: rgba(255,255,255,.03);
-  border: 1px solid var(--line);
-  border-radius: 6px; padding: 8px 10px;
-  max-height: 92px; overflow-y: auto;
-  user-select: text;
 }
-.qr-meta { font-size: 10.5px; color: var(--fg3); line-height: 1.7; }
+.qr-name span { font-size: 11px; color: var(--fg3); }
+.qr-meta { font-size: 10.5px; color: var(--fg3); line-height: 1.75; }
 .qr-meta b { color: var(--fg2); font-weight: 500; }
 .qr-meta .warn { color: var(--amber); }
-.qr-copy { align-self: flex-start; padding: 5px 12px; font-size: 11.5px; }
+.qr-hint {
+  font-size: 11px; color: var(--fg3);
+  padding-top: 7px; border-top: 1px dashed var(--line);
+}
 .step {
   display: flex; align-items: center; gap: 9px;
   font-size: 12px; color: var(--fg2);
