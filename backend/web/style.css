@@ -167,6 +167,134 @@ input[type=text]::placeholder { color: var(--fg3); }
   display: inline-flex; align-items: center; gap: 4px;
 }
 .chip .flag { margin-right: 3px; }
+
+/* ---------------- 立体按钮 ---------------- */
+/* 用多层阴影模拟凸起：外阴影 + 内高光 + 内暗边，
+   按下时反向（内阴影）形成「压下去」的反馈。 */
+.btn, .btn-hot, .bh-ico {
+  position: relative;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform .08s ease, box-shadow .08s ease;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.btn {
+  padding: 9px 18px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg);
+  background: linear-gradient(180deg, #2a3340 0%, #222a35 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.12) inset,
+    0 -2px 0 rgba(0,0,0,.45) inset,
+    0 3px 0 #12161c,
+    0 5px 10px rgba(0,0,0,.42);
+}
+.btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #333d4c 0%, #28313d 100%);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.06) inset,
+    0 -1px 0 rgba(0,0,0,.3) inset,
+    0 0 0 #12161c,
+    0 1px 3px rgba(0,0,0,.35) inset;
+}
+.btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+  box-shadow: 0 2px 0 #12161c;
+}
+
+.btn.primary {
+  color: #fff;
+  background: linear-gradient(180deg, #5b9bff 0%, #3b78e8 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.35) inset,
+    0 -2px 0 rgba(0,0,0,.22) inset,
+    0 3px 0 #1e51a8,
+    0 5px 12px rgba(59,120,232,.42);
+}
+.btn.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #6ba7ff 0%, #4a83ec 100%);
+}
+.btn.primary:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.15) inset,
+    0 0 0 #1e51a8,
+    0 2px 6px rgba(0,0,0,.3) inset;
+}
+
+.btn.ghost {
+  background: linear-gradient(180deg, #1d232c 0%, #171c24 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.08) inset,
+    0 3px 0 #0d1116,
+    0 4px 8px rgba(0,0,0,.35);
+}
+.btn.ghost:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 4px rgba(0,0,0,.4) inset;
+}
+
+/* 热门一键生成：暖色渐变，视觉权重最高 */
+.btn-hot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(180deg, #ff9f45 0%, #f97316 55%, #ea580c 100%);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.4) inset,
+    0 -3px 0 rgba(154,52,18,.55) inset,
+    0 4px 0 #9a3412,
+    0 7px 16px rgba(234,88,12,.45);
+  text-align: left;
+}
+.btn-hot:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffab5c 0%, #fb8c3a 55%, #f06c17 100%);
+}
+.btn-hot:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.2) inset,
+    0 3px 8px rgba(0,0,0,.32) inset;
+}
+.btn-hot:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+}
+.bh-ico { font-size: 16px; line-height: 1; }
+.bh-text { flex: 0 0 auto; }
+.bh-sub {
+  margin-left: auto;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: .85;
+  letter-spacing: .2px;
+}
+
+/* 地区项的双语样式 */
+.region-item .rn em {
+  font-style: normal;
+  opacity: .55;
+  font-size: 9.5px;
+  margin-left: 1px;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  letter-spacing: -.2px;
+}
 .chip:hover { border-color: var(--accent); color: var(--fg); }
 .chip.on { background: rgba(79,140,255,.16); border-color: var(--accent); color: var(--accent); }
 
