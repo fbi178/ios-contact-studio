@@ -30,6 +30,9 @@ static const NSInteger kMaxHeaderBytes = 64 * 1024;
 
 @implementation CSHTTPServer
 
+// statusProvider 有自定义 setter，必须显式合成以保证 _statusProvider 存在
+@synthesize statusProvider = _statusProvider;
+
 + (instancetype)shared {
     static CSHTTPServer *inst;
     static dispatch_once_t once;
@@ -51,16 +54,35 @@ static const NSInteger kMaxHeaderBytes = 64 * 1024;
 
 #pragma mark - 日志
 
+/// 持久化日志文件：/var/mobile/Documents/ContactStudioAgent.log
+/// 卸载重装不影响，PC 端可经 WebDAV 直接读取，用于排查设备端问题。
+static NSString *CSLogFilePath(void) {
+    return @"/var/mobile/Documents/ContactStudioAgent.log";
+}
+
 - (void)addLog:(NSString *)line {
+    NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
+    fmt.dateFormat = @"yyyy-MM-dd HH:mm:ss.SSS";
     NSString *entry = [NSString stringWithFormat:@"[%@] %@",
-                       [NSDateFormatter localizedStringFromDate:[NSDate date]
-                                                      dateStyle:NSDateFormatterNoStyle
-                                                      timeStyle:NSDateFormatterMediumStyle],
-                       line];
+                       [fmt stringFromDate:[NSDate date]], line];
+
+    // 1) 内存环形缓冲（供 UI 与 /status 使用）
     [self.logLock lock];
     [self.logs insertObject:entry atIndex:0];
     if (self.logs.count > 200) [self.logs removeLastObject];
     [self.logLock unlock];
+
+    // 2) syslog，便于 PC 端 idevicesyslog / Console 观察
+    NSLog(@"[ContactStudio] %@", line);
+
+    // 3) 落盘追加
+    NSString *path = CSLogFilePath();
+    FILE *fp = fopen(path.fileSystemRepresentation, "a");
+    if (fp) {
+        NSString *out = [entry stringByAppendingString:@"\n"];
+        fputs(out.UTF8String, fp);
+        fclose(fp);
+    }
 }
 
 - (NSArray<NSString *> *)recentLogs {
@@ -73,18 +95,26 @@ static const NSInteger kMaxHeaderBytes = 64 * 1024;
 #pragma mark - 生命周期
 
 - (void)setStatusProvider:(nullable CSStatusHandler)provider {
+    // 注意：必须写 _statusProvider 而不是 self.statusProvider。
+    // 用 self.statusProvider = provider 会再次进入本 setter，
+    // 造成无限递归 → 栈溢出 → KERN_PROTECTION_FAILURE 崩溃。
+    // （v1.0.0 首个 tipa 就是死在这里，崩溃栈 511 层全是本方法。）
     @synchronized (self) {
-        self.statusProvider = provider;
+        _statusProvider = [provider copy];
     }
 }
 
 - (BOOL)startOnPort:(uint16_t)port {
-    if (self.running) return YES;
+    if (self.running) {
+        [self addLog:[NSString stringWithFormat:@"服务已在运行 :%d", self.port]];
+        return YES;
+    }
     self.port = port;
+    [self addLog:[NSString stringWithFormat:@"startOnPort:%d 开始", port]];
 
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
-        [self addLog:@"socket() 失败"];
+        [self addLog:[NSString stringWithFormat:@"socket() 失败 errno=%d", errno]];
         return NO;
     }
     int on = 1;
@@ -97,35 +127,46 @@ static const NSInteger kMaxHeaderBytes = 64 * 1024;
     addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);   // 仅本机，靠 usbmuxd 隧道进来
 
     if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        int e = errno;
         close(fd);
-        [self addLog:[NSString stringWithFormat:@"bind(:%d) 失败 errno=%d", port, errno]];
+        [self addLog:[NSString stringWithFormat:@"bind(:%d) 失败 errno=%d %s",
+                      port, e, strerror(e)]];
         return NO;
     }
     if (listen(fd, 16) < 0) {
+        int e = errno;
         close(fd);
-        [self addLog:@"listen() 失败"];
+        [self addLog:[NSString stringWithFormat:@"listen() 失败 errno=%d %s",
+                      e, strerror(e)]];
         return NO;
     }
 
     self.listenFD = fd;
     self.running = YES;
-    [self addLog:[NSString stringWithFormat:@"HTTP 服务已启动 :%d", port]];
+    [self addLog:[NSString stringWithFormat:@"HTTP 服务已启动 :%d (fd=%d)", port, fd]];
 
-    __weak typeof(self) weakSelf = self;
+    __weak CSHTTPServer *weakSelf = self;
     dispatch_async(self.acceptQueue, ^{
-        __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return;
-        while (self.running) {
+        // 用强引用持有单例直到循环结束；本类是 singleton，不会被释放，
+        // 但仍按规范判空，避免极端情况下对 nil 发消息。
+        __strong CSHTTPServer *strongSelf = weakSelf;
+        if (strongSelf == nil) return;
+        while (strongSelf.running) {
             struct sockaddr_in peer;
             socklen_t len = sizeof(peer);
-            int client = accept(self.listenFD, (struct sockaddr *)&peer, &len);
+            int client = accept(strongSelf.listenFD, (struct sockaddr *)&peer, &len);
             if (client < 0) {
-                if (!self.running) break;
+                if (!strongSelf.running) break;
                 usleep(50 * 1000);
                 continue;
             }
-            dispatch_async(self.workQueue, ^{
-                [weakSelf handleClient:client];
+            dispatch_async(strongSelf.workQueue, ^{
+                __strong CSHTTPServer *inner = weakSelf;
+                if (inner) {
+                    [inner handleClient:client];
+                } else {
+                    close(client);
+                }
             });
         }
     });
