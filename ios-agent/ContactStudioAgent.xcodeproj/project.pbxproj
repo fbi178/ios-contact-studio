@@ -91,6 +91,8 @@
 				C1000000000000000002 /* CSSegmentDB.m */,
 				C1000000000000000003 /* CSContactGenerator.h */,
 				C1000000000000000004 /* CSContactGenerator.m */,
+				C50000000000000000000000 /* CSGenerateViewController.h */,
+				C60000000000000000000000 /* CSGenerateViewController.m */,
 				A200000000000000000000E /* agent.entitlements */,
 			);
 			path = Sources;
