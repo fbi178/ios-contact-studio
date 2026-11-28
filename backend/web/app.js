@@ -7,6 +7,7 @@ const state = {
   continentMeta: [],
   activeContinent: '',      // '' = 全部
   selectedRegions: new Set(['CN']),
+  hot: [],                  // 热门国家 region 列表
   contacts: [],
   batchId: null,
   device: null,
@@ -122,10 +123,92 @@ async function loadCountries() {
     renderRegions();
     renderRegionFilter();
     logLine('info', `加载 ${total} 个国家/地区，分 ${cc} 个大洲`);
+
+    // 顺带取热门列表
+    try {
+      const h = await api('/api/hot');
+      state.hot = h.regions || [];
+      const el = $('#hotHint');
+      if (el) el.textContent = `${h.count} 个国家/地区`;
+      const btn = $('#btnHot');
+      if (btn) {
+        btn.querySelector('.bh-text').textContent =
+          `一键生成热门 ${h.count} 国`;
+      }
+    } catch (e) {
+      logLine('warn', '热门列表加载失败: ' + e.message);
+    }
   } catch (e) {
     toast('加载国家列表失败: ' + e.message, 'err');
   }
 }
+
+/* ---------------- 一键生成热门 ---------------- */
+async function generateHot() {
+  if (!state.hot.length) {
+    toast('热门列表未加载', 'err');
+    return;
+  }
+  const btn = $('#btnHot');
+  const total = Math.max(1, parseInt($('#count').value) || 100);
+
+  btn.disabled = true;
+  const oldText = btn.querySelector('.bh-text').textContent;
+  btn.querySelector('.bh-text').textContent = '生成中…';
+
+  try {
+    // 数量均分：总数 / 国家数，余数自动补给前几个国家
+    const per = Math.floor(total / state.hot.length);
+    const rem = total % state.hot.length;
+
+    const payload = {
+      regions: state.hot,
+      count: per > 0 ? per : 1,
+      // per_region 模式下每个国家各生成 count 条，正好符合「均分」
+      count_mode: 'per_region',
+      number_type: 'mobile',
+      carrier_prefix: '',
+      with_email: $('#withEmail').checked,
+      with_company: $('#withCompany').checked,
+      with_note: $('#withNote').checked,
+      seed: null,
+      unique: true,
+    };
+
+    // 余数：随机挑 rem 个国家多生成 1 条（通过二次追加批次实现不现实，
+    // 这里改为总数模式让后端均分，余数由后端处理）
+    payload.count_mode = 'total';
+    payload.count = total;
+
+    const d = await api('/api/generate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    state.contacts = d.contacts;
+    state.batchId = d.batch_id;
+    renderTable();
+    $('#countPill').textContent = `${d.count} 条`;
+
+    // 统计每国实际条数，反馈给用户
+    const dist = {};
+    d.contacts.forEach(c => { dist[c.region] = (dist[c.region] || 0) + 1; });
+    const parts = Object.entries(dist)
+      .map(([r, n]) => `${r}×${n}`)
+      .slice(0, 8).join(' ');
+    const more = Object.keys(dist).length > 8 ? ' …' : '';
+
+    toast(`热门 ${Object.keys(dist).length} 国共 ${d.count} 条`, 'ok');
+    logLine('success', `热门一键生成 ${d.count} 条：${parts}${more}`);
+  } catch (e) {
+    toast('生成失败: ' + e.message, 'err');
+    logLine('error', '热门生成失败: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.querySelector('.bh-text').textContent = oldText;
+  }
+}
+
+$('#btnHot').addEventListener('click', generateHot);
 
 function renderQuick() {
   const wrap = $('#quickRegions');
@@ -210,8 +293,10 @@ function renderRegions(filter = '') {
       const on = state.selectedRegions.has(c.region);
       el.className = 'region-item' + (on ? ' on' : '');
       el.dataset.region = c.region;
+      // 双语：中文/代码，完整英文名放 title
       el.innerHTML = `<span class="rf">${flagBadge(c.region, c.name)}</span>`
-        + `<span class="rn">${escapeHtml(c.name)}</span>`
+        + `<span class="rn" title="${escapeHtml(c.name_en || '')}">`
+        + `${escapeHtml(c.name)}<em>/${c.region}</em></span>`
         + `<span class="cc">${c.code}</span>`;
       el.onclick = () => toggleRegion(c.region);
       frag.appendChild(el);
@@ -337,6 +422,7 @@ function renderTable() {
     const tr = document.createElement('tr');
     const hit = state.countries.find(x => x.region === c.region);
     const cname = hit ? hit.name : c.region;
+    // 国家列显示「中文/代码」
     tr.innerHTML = `
       <td>${i + 1}</td>
       <td>${escapeHtml(c.display_name)}</td>
