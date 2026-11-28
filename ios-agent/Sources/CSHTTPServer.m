@@ -72,6 +72,12 @@ static const NSInteger kMaxHeaderBytes = 64 * 1024;
 
 #pragma mark - 生命周期
 
+- (void)setStatusProvider:(nullable CSStatusHandler)provider {
+    @synchronized (self) {
+        self.statusProvider = provider;
+    }
+}
+
 - (BOOL)startOnPort:(uint16_t)port {
     if (self.running) return YES;
     self.port = port;
@@ -242,8 +248,13 @@ static BOOL CSRecvAll(int fd, void *buf, size_t n) {
     }
 
     if ([p isEqualToString:@"/status"]) {
-        NSDictionary *st = self.statusProvider ? self.statusProvider() : @{};
-        [self sendJSON:fd status:200 body:st];
+        NSMutableDictionary *out = [NSMutableDictionary dictionary];
+        CSStatusHandler provider = self.statusProvider;
+        if (provider) {
+            provider(out);
+        }
+        if (!out[@"ok"]) out[@"ok"] = @YES;
+        [self sendJSON:fd status:200 body:out];
         return;
     }
 
