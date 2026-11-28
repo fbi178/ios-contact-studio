@@ -99,21 +99,36 @@ class Store:
                use_history: bool = True) -> dict:
         """对候选联系人做去重。
 
+        判定策略（v1.1 调整）
+        --------------------
+        **号码是主判据，姓名只是辅助。**
+
+        旧策略"姓名相同即丢弃"是错的：姓名池只有几十个名字，
+        生成几百条必然重名（Ben Müller / Ben Müller 2 是正常的两个不同人）。
+        实测导入 601 条只进了 458 条，143 条就是这样被误杀的。
+
+        新规则：
+        * 号码命中已有（设备/历史/本批）   -> 判重复，丢弃
+        * 号码未命中、仅姓名相同           -> **保留**（同名不同人）
+        * 号码与姓名同时命中               -> 判重复（同一条数据的另一种表述）
+
         返回 {kept, dropped, reasons}
-        比对维度：号码（多形态归一） + 姓名归一
         """
         dev_phones = set(device_phones or ())
-        dev_names = {_norm_name(n) for n in (device_names or ())}
         his_phones = self.known_phones() if use_history else set()
-        his_names = self.known_names() if use_history else set()
+        # 姓名集合只用作"号码也命中"时的佐证，不再单独触发丢弃
+        dev_names = {_norm_name(n) for n in (device_names or ())}
 
         kept: list[dict] = []
         seen_p: set[str] = set()
-        seen_n: set[str] = set()
         dropped: list[dict] = []
-        reasons = {"dup_phone_device": 0, "dup_name_device": 0,
-                   "dup_phone_history": 0, "dup_name_history": 0,
-                   "dup_in_batch": 0}
+        reasons = {
+            "dup_phone_device": 0,
+            "dup_phone_history": 0,
+            "dup_in_batch": 0,
+            "dup_name_and_phone": 0,
+            "kept_same_name_only": 0,
+        }
 
         for c in contacts:
             keys: set[str] = set()
@@ -125,25 +140,24 @@ class Store:
             reason = None
             if keys & dev_phones:
                 reason = "dup_phone_device"
-            elif nm and nm in dev_names:
-                reason = "dup_name_device"
             elif keys & his_phones:
                 reason = "dup_phone_history"
-            elif nm and nm in his_names:
-                reason = "dup_name_history"
             elif keys & seen_p:
-                reason = "dup_in_batch"
-            elif nm and nm in seen_n:
                 reason = "dup_in_batch"
 
             if reason:
+                if nm and nm in dev_names:
+                    reasons["dup_name_and_phone"] += 1
                 reasons[reason] += 1
                 dropped.append({**c, "drop_reason": reason})
                 continue
+
+            # 关键改动：姓名相同但号码不同 -> 保留
+            if nm and nm in dev_names:
+                reasons["kept_same_name_only"] += 1
+
             kept.append(c)
             seen_p |= keys
-            if nm:
-                seen_n.add(nm)
 
         return {"kept": kept, "dropped": dropped, "reasons": reasons}
 
