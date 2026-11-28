@@ -213,6 +213,25 @@
           <div class="step"><b>2</b> 用 TrollStore 安装并打开</div>
           <div class="step"><b>3</b> 回到此处点「探测 Agent」</div>
         </div>
+
+        <!-- 安装包二维码 -->
+        <div class="qr-block">
+          <div class="qr-head">
+            <span class="qr-title">扫码下载安装包</span>
+            <button class="qr-ec" id="qrEcBtn" title="切换纠错等级">EC: M</button>
+          </div>
+          <div class="qr-body">
+            <div class="qr-canvas" id="qrCanvas">
+              <div class="qr-loading">生成中…</div>
+            </div>
+            <div class="qr-side">
+              <div class="qr-url" id="qrUrl">—</div>
+              <div class="qr-meta" id="qrMeta"></div>
+              <button class="btn ghost qr-copy" id="qrCopyBtn">复制链接</button>
+            </div>
+          </div>
+        </div>
+
         <div class="kv" id="agentKv"><div class="empty">尚未探测</div></div>
       </div>
     </section>
