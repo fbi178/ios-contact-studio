@@ -25,15 +25,11 @@
 
     [self buildUI];
 
-    __weak typeof(self) weakSelf = self;
-    [[CSHTTPServer shared] setStatusProvider:^NSDictionary *{
-        __strong typeof(weakSelf) self = weakSelf;
-        if (!self) return @{};
-        return @{
-            @"ok": @YES,
-            @"contacts": @([[CSAddressBook shared] countContacts]),
-            @"logs": [[CSHTTPServer shared] recentLogs] ?: @[],
-        };
+    [[CSHTTPServer shared] setStatusProvider:^(NSMutableDictionary *out) {
+        out[@"ok"] = @YES;
+        out[@"contacts"] = @([[CSAddressBook shared] countContacts]);
+        NSArray *logs = [[CSHTTPServer shared] recentLogs];
+        out[@"logs"] = logs ?: @[];
     }];
 
     self.timer = [NSTimer scheduledTimerWithTimeInterval:2.0
