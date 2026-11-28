@@ -419,6 +419,7 @@ $('#btnImport').addEventListener('click', async () => {
   const btn = $('#btnImport');
   btn.disabled = true; btn.textContent = '导入中…';
   $('#importProgress').style.display = 'block';
+  const t0 = Date.now();
   try {
     const d = await api('/api/import', {
       method: 'POST',
@@ -429,9 +430,11 @@ $('#btnImport').addEventListener('click', async () => {
         udid: state.udid,
       }),
     });
+    const secs = ((Date.now() - t0) / 1000).toFixed(2);
     const imported = d.imported ?? 0;
-    toast(`导入完成：成功 ${imported} 条`, 'ok');
-    logLine('success', `导入完成 成功=${imported} 跳过=${d.skipped_duplicate || 0} 失败=${d.failed || 0}`);
+    toast(`导入完成：成功 ${imported} 条（${secs}s）`, 'ok');
+    logLine('success', `导入完成 成功=${imported} 跳过=${d.skipped_duplicate || 0} `
+                     + `失败=${d.failed || 0} 耗时=${secs}s`);
     if (d.errors && d.errors.length) {
       d.errors.slice(0, 5).forEach(e => logLine('error', e));
     }
@@ -601,25 +604,41 @@ $('#btnRestartDevice').addEventListener('click', async () => {
 /* ---------------- 备份 ---------------- */
 $('#btnBackup').addEventListener('click', async () => {
   const btn = $('#btnBackup');
-  btn.disabled = true; btn.textContent = '备份中…';
-  $('#backupResult').innerHTML = '<div class="kv-row"><span>正在拉取通讯录…</span></div>';
+  const orig = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '备份中…';
+  $('#backupResult').innerHTML =
+    '<div class="kv-row"><span>正在读取设备通讯录…</span><span class="bk-dot">⋯</span></div>';
+  logLine('info', '开始备份设备通讯录');
+
+  const t0 = Date.now();
   try {
-    const d = await api('/api/backup' + (state.udid ? '?udid=' + encodeURIComponent(state.udid) : ''), { method: 'POST' });
+    const d = await api('/api/backup' + (state.udid ? '?udid=' + encodeURIComponent(state.udid) : ''),
+                        { method: 'POST' });
+    const secs = ((Date.now() - t0) / 1000).toFixed(2);
     const s = d.stats || {};
+    const src = d.source === 'agent' ? 'Agent 通道' : 'MobileBackup2';
     $('#backupResult').innerHTML = `
       <div class="kv-row"><span>备份 ID</span><span>${escapeHtml(d.backup_id)}</span></div>
       <div class="kv-row"><span>联系人</span><span>${d.count}</span></div>
-      <div class="kv-row"><span>号码</span><span>${s.phones ?? 0}</span></div>
+      <div class="kv-row"><span>电话</span><span>${s.phones ?? 0}</span></div>
       <div class="kv-row"><span>邮箱</span><span>${s.emails ?? 0}</span></div>
+      <div class="kv-row"><span>公司</span><span>${s.companies ?? 0}</span></div>
+      <div class="kv-row"><span>来源</span><span class="ok">${src}</span></div>
+      <div class="kv-row"><span>耗时</span><span>${secs}s</span></div>
       <div class="kv-row"><span>vCard</span><span style="font-size:10.5px">${escapeHtml(d.vcf || '')}</span></div>`;
-    toast(`备份完成：${d.count} 条`, 'ok');
-    logLine('success', `备份完成 ${d.count} 条 -> ${d.backup_id}`);
+    toast(`备份完成：${d.count} 条（${secs}s）`, 'ok');
+    logLine('success', `备份完成 ${d.count} 条，来源 ${d.source}，${secs}s`);
     loadBackups();
   } catch (e) {
-    $('#backupResult').innerHTML = `<div class="kv-row"><span class="bad">${escapeHtml(e.message)}</span></div>`;
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    $('#backupResult').innerHTML =
+      `<div class="kv-row"><span class="bad">${escapeHtml(e.message)}</span><span>${secs}s</span></div>`;
     toast('备份失败: ' + e.message, 'err');
+    logLine('error', `备份失败（${secs}s）: ${e.message}`);
   } finally {
-    btn.disabled = false; btn.textContent = '立即备份';
+    btn.disabled = false;
+    btn.textContent = orig;
   }
 });
 
