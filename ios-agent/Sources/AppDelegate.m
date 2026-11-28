@@ -8,7 +8,10 @@
 
 // 后台保活任务的 id。用静态变量而非 __block，
 // 避免 block 持有自身变量造成的生命周期混乱。
-static UIBackgroundTaskIdentifier sBgTask = UIBackgroundTaskInvalid;
+// 注意：不能用 static ... = UIBackgroundTaskInvalid 初始化 —— 它不是编译期常量，
+// 会报 "initializer element is not a compile-time constant"。
+// 静态变量默认零初始化，UIBackgroundTaskInvalid 恰好也是 0，语义一致。
+static UIBackgroundTaskIdentifier sBgTask;
 
 @implementation AppDelegate
 
