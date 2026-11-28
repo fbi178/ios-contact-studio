@@ -27,6 +27,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// 全部地区码（已排序）
 - (NSArray<NSString *> *)allRegions;
 
+/// 地区中英文名映射：region -> "中国"
+- (NSDictionary<NSString *, NSString *> *)countryNames;
+
+/// 地区英文名映射：region -> "China"
+- (NSDictionary<NSString *, NSString *> *)countryNamesEn;
+
+/// 热门地区（一键生成用，与 PC 端一致）
+- (NSArray<NSString *> *)hotRegions;
+
 /// 某地区的国际区号，如 CN -> 86
 - (NSInteger)countryCodeForRegion:(NSString *)region;
 
