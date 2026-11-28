@@ -218,6 +218,8 @@ static NSInteger CSRandomInt(NSInteger lo, NSInteger hi) {
         base = [base stringByAppendingString:suffix];
     }
 
+    // 注意 "%@%@" 中间必须有一个字面 @ 作为邮箱分隔符，写成 "%@@%@" 才对：
+    // 第一个 %@ 是 base，中间 @ 是字面字符，第二个 %@ 是域名
     return [NSString stringWithFormat:@"%@@%@", base, CSRandomPick(domains)];
 }
 
