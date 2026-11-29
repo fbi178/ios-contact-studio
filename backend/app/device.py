@@ -481,32 +481,71 @@ class DeviceManager:
         self.log("info", f"通讯录数据库已备份 ({os.path.getsize(db)} B)")
         return db
 
+    def drop_tunnel(self) -> None:
+        """丢弃当前隧道（下次访问会重新建立）。
+
+        拔插 USB 后必须调用：否则 ensure_tunnel 会复用指向旧 devid 的对象。
+        """
+        if self._tunnel:
+            try:
+                self._tunnel.stop()
+            except Exception:
+                pass
+            self._tunnel = None
+
     # ---------------- Agent HTTP ----------------
     def ensure_tunnel(self, udid: str | None = None, force: bool = False) -> int:
+        """确保隧道指向当前有效的设备。
+
+        拔插 USB 后 usbmuxd 会分配**新的 devid**，但 udid 不变。
+        旧实现只比对 udid，于是复用了指向失效 devid 的隧道 ——
+        表现为「连接成功但设备端立即 RST」，GUI 误报 Agent 未运行。
+        这里必须同时比对 devid。
+        """
         udid = self._resolve(udid)
-        if (not force and self._tunnel and self._tunnel.udid == udid
-                and self._tunnel._srv is not None):
+        devid = self._devid(udid)
+
+        if (not force and self._tunnel
+                and self._tunnel.udid == udid
+                and self._tunnel._srv is not None
+                and self._tunnel._devid == devid):
             return self._tunnel.local_port
+
+        old_devid = self._tunnel._devid if self._tunnel else None
         if self._tunnel:
             self._tunnel.stop()
             self._tunnel = None
-        devid = self._devid(udid)
+
         t = UsbmuxTunnel(udid, AGENT_HTTP_PORT, AGENT_HTTP_PORT)
         port = t.start(devid)
         self._tunnel = t
-        self.log("info", f"Agent 隧道 127.0.0.1:{port} -> 设备:{AGENT_HTTP_PORT}")
+        if old_devid is not None and old_devid != devid:
+            self.log("info", f"隧道已重建：devid {old_devid} -> {devid}")
+        else:
+            self.log("info", f"Agent 隧道 127.0.0.1:{port} -> 设备:{AGENT_HTTP_PORT}")
         return port
 
     def agent_request(self, method: str, path: str, body: dict | None = None,
                       timeout: float = 60.0, udid: str | None = None,
                       retry: bool = True) -> Any:
+        """向 Agent 发请求。
+
+        重试策略：第 1 次用现有隧道；失败则清 devid 缓存并强制重建再试两次。
+        """
         import urllib.error
         import urllib.request
 
-        attempts = 2 if retry else 1
+        attempts = 3 if retry else 1
         last_err: Exception | None = None
         for i in range(attempts):
-            port = self.ensure_tunnel(udid, force=(i > 0))
+            try:
+                port = self.ensure_tunnel(udid, force=(i > 0))
+            except Exception as e:
+                last_err = e
+                if i < attempts - 1:
+                    time.sleep(0.4)
+                continue
+
             url = f"http://127.0.0.1:{port}{path}"
             data = None
             if body is not None:
@@ -519,6 +558,11 @@ class DeviceManager:
                     raw = r.read()
             except Exception as e:
                 last_err = e
+                # 第二次失败：清 devid 缓存，下次会重新向 usbmuxd 查询
+                if i == 1:
+                    self._devid_cache.clear()
+                if i < attempts - 1:
+                    time.sleep(0.3)
                 continue
             if not raw:
                 return {"ok": True}
@@ -529,11 +573,23 @@ class DeviceManager:
         raise DeviceError(f"Agent 通信失败: {type(last_err).__name__} {last_err}")
 
     def ping_agent(self, udid: str | None = None) -> dict | None:
-        try:
-            r = self.agent_request("GET", "/ping", timeout=8, udid=udid, retry=False)
-            return r if isinstance(r, dict) else None
-        except Exception:
-            return None
+        """探测 Agent。第一次失败会主动重建隧道再试一次。"""
+        for attempt in range(2):
+            try:
+                r = self.agent_request("GET", "/ping", timeout=8,
+                                       udid=udid, retry=False)
+                if isinstance(r, dict) and r.get("ok"):
+                    return r
+            except Exception:
+                pass
+            if attempt == 0:
+                try:
+                    self._devid_cache.clear()
+                    self.ensure_tunnel(udid, force=True)
+                except Exception:
+                    pass
+                time.sleep(0.2)
+        return None
 
     # ---------------- 设备动作 ----------------
     def restart_device(self, udid: str | None = None) -> None:
