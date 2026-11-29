@@ -604,10 +604,12 @@ def list_devices():
 # 设备端安装包二维码
 # ---------------------------------------------------------------------------
 # 手机扫码即可下载 .ipa；集中在此便于以后换地址。
+# 指向 GitHub Release 的最新构建（CI 每次都会覆盖这个文件）。
 AGENT_IPA_URL = (
-    "https://down.wegoapi.ccwu.cc/"
-    "%E9%80%9A%E8%AE%AF%E5%BD%95%E5%B7%A5%E5%9D%8A-1.0.0.ipa"
+    "https://github.com/fbi178/ios-contact-studio/releases/download/"
+    "v1.0.0/ContactStudioAgent.ipa"
 )
+AGENT_IPA_NAME = "ContactStudioAgent.ipa"
 
 
 @app.get("/api/agent/qr")
