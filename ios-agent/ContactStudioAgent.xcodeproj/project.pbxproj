@@ -304,6 +304,14 @@
 				OTHER_LDFLAGS = (
 					"-framework",
 					AddressBook,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					AudioToolbox,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					QuartzCore,
 				);
 			};
 			name = Debug;
@@ -329,6 +337,14 @@
 				OTHER_LDFLAGS = (
 					"-framework",
 					AddressBook,
+					"-framework",
+					AVFoundation,
+					"-framework",
+					AudioToolbox,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					QuartzCore,
 				);
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 			};
