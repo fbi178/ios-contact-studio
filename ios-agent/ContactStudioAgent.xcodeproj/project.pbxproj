@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E11111111111111111111111 /* CSVersion.h in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000000 /* CSVersion.h */; };
+		E21111111111111111111111 /* CSVersion.m in Sources */ = {isa = PBXBuildFile; fileRef = E20000000000000000000000 /* CSVersion.m */; };
 		D20000000000000000000001 /* AppIcon1024x1024.png in Resources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000001 /* AppIcon1024x1024.png */; };
 		D20000000000000000000002 /* AppIcon20x20@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000002 /* AppIcon20x20@2x.png */; };
 		D20000000000000000000003 /* AppIcon20x20@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000003 /* AppIcon20x20@3x.png */; };
@@ -37,6 +39,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		E10000000000000000000000 /* CSVersion.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSVersion.h; sourceTree = "<group>"; };
+		E20000000000000000000000 /* CSVersion.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSVersion.m; sourceTree = "<group>"; };
 		D10000000000000000000001 /* AppIcon1024x1024.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon1024x1024.png"; sourceTree = SOURCE_ROOT; };
 		D10000000000000000000002 /* AppIcon20x20@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon20x20@2x.png"; sourceTree = SOURCE_ROOT; };
 		D10000000000000000000003 /* AppIcon20x20@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon20x20@3x.png"; sourceTree = SOURCE_ROOT; };
@@ -115,6 +119,8 @@
 				C1000000000000000004 /* CSContactGenerator.m */,
 				C50000000000000000000000 /* CSGenerateViewController.h */,
 				C60000000000000000000000 /* CSGenerateViewController.m */,
+				E10000000000000000000000 /* CSVersion.h */,
+				E20000000000000000000000 /* CSVersion.m */,
 				A200000000000000000000E /* agent.entitlements */,
 			
 			
@@ -229,6 +235,7 @@
 				C2000000000000000002 /* CSSegmentDB.m in Sources */,
 				C2000000000000000004 /* CSContactGenerator.m in Sources */,
 				C61111111111111111111111 /* CSGenerateViewController.m in Sources */,
+				E21111111111111111111111 /* CSVersion.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
