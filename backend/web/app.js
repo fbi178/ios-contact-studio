@@ -669,6 +669,9 @@ async function loadAgentQR() {
     // 界面不展示链接原文，只给技术元信息
     let meta = `版本 <b>v${info.version}</b> · ${info.size}×${info.size} · `
              + `纠错 <b>${info.ec}</b>`;
+    if (info.extension) {
+      meta += ` · 格式 <b>.${escapeHtml(info.extension)}</b>`;
+    }
     if (info.version >= 8) {
       meta += `<br><span class="warn">版本较高，如扫描困难请点右上角切换纠错等级</span>`;
     }
