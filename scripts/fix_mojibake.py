@@ -26,10 +26,10 @@ RELEASE_NAME = "v1.0.0 — 通讯录工坊"
 
 RELEASE_BODY = """## 设备端 App
 
-`ContactStudioAgent.tipa` — 用 TrollStore 安装。
+`ContactStudioAgent.ipa` — iOS 安装包（`.tipa` 同内容，TrollStore 直接装）。
 
 ### 安装步骤
-1. 下载 `ContactStudioAgent.tipa`
+1. 下载 `ContactStudioAgent.ipa`
 2. 传到 iPhone（微信 / 邮件 / AirDrop）
 3. 用 **TrollStore** 打开安装
 4. 打开「通讯录工坊」App，保持运行
