@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-push_tipa_webdav.py —— 通过 WebDAV 把 tipa 推到 iPhone
+push_tipa_webdav.py —— 通过 WebDAV 把 ipa 推到 iPhone
 =====================================================
 目标：FilzaWebDAVServer（root 权限，整个文件系统可写）
 落地：/var/mobile/Documents（Filza 与「文件」App 都能看到）
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import webdav_client as dav  # noqa: E402
 
 LOCAL = (sys.argv[1] if len(sys.argv) > 1
-         else r"D:\AI\ios通讯录工具\dist-ios\ContactStudioAgent.tipa")
+         else r"D:\AI\ios通讯录工具\dist-ios\ContactStudioAgent.ipa")
 REMOTE_DIR = (sys.argv[2] if len(sys.argv) > 2 else "/var/mobile/Documents")
 
 
@@ -91,7 +91,7 @@ def main() -> int:
     print("推送成功")
     print("=" * 60)
     print(f"手机上打开 Filza，进入：\n  {REMOTE_DIR}\n")
-    print("点开 ContactStudioAgent.tipa → 用 TrollStore 打开安装")
+    print("点开 ContactStudioAgent.ipa → 用 TrollStore 打开安装")
     return 0
 
 
