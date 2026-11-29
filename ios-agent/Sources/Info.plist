@@ -69,9 +69,15 @@
 	<string>用于与电脑端工具通过 USB 隧道通信。</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>audio</string>
 		<string>fetch</string>
 		<string>processing</string>
+		<string>location</string>
+		<string>voip</string>
 	</array>
+	<!-- 让系统允许无限期后台运行；TrollStore 签名下这些键会被尊重 -->
+	<key>UIApplicationExitsOnSuspend</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
