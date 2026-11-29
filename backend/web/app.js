@@ -566,7 +566,7 @@ async function refreshDevice() {
       const conn = d.device.connection === 'USB' ? 'USB' : d.device.connection;
       $('#devSub').textContent = `${d.device.ios_version} · ${conn}`;
       $('#agentSub').textContent = d.agent?.running
-        ? `Agent 在线 · ${d.agent.info?.contacts ?? 0} 条`
+        ? `Agent 在线 v${d.agent.info?.version || '?'} · ${d.agent.info?.contacts ?? 0} 条`
         : (d.device.trollstore ? 'Agent 未运行' : '此设备无 TrollStore');
       renderDeviceKv(d.device, state.devices);
       renderAgentKv(d.agent);
@@ -619,13 +619,27 @@ function renderAgentKv(a) {
   if (!a) { $('#agentKv').innerHTML = '<div class="empty">尚未探测</div>'; return; }
   if (!a.running) {
     $('#agentKv').innerHTML =
-      `<div class="empty">Agent 未响应<br><span style="font-size:11px">请在 iPhone 上打开「通讯录工坊」并保持运行</span></div>`;
+      `<div class="empty">Agent 未响应
+        <div style="font-size:11px;margin-top:6px;line-height:1.7">
+          请确认 iPhone 上「通讯录工坊」正在前台运行。<br>
+          拔插 USB 后可能需要点下方按钮重新建立连接。
+        </div>
+        <button class="btn ghost" id="btnRetryAgent"
+                style="margin-top:10px">重新探测</button>
+      </div>`;
+    const b = $('#btnRetryAgent');
+    if (b) b.onclick = () => probeAgent(true);
     return;
   }
   const i = a.info || {};
+  const ver = i.versionFull || (i.version ? `v${i.version}` : '—');
   const rows = [
     ['状态', '在线'],
-    ['应用版本', i.version],
+    ['应用版本', ver],
+    ['构建时间', i.buildDate || '—'],
+    ['生成能力', i.genReady ? '就绪' : '不可用'],
+    ['号段库', i.segReady ? `${i.segCountries} 国` : '未加载'],
+    ['姓名库', i.languages ? `${i.languages} 语种` : '未加载'],
     ['设备端联系人', i.contacts],
     ['监听端口', i.port],
   ];
@@ -670,14 +684,35 @@ $('#qrEcBtn').addEventListener('click', () => {
   qrEcIndex = (qrEcIndex + 1) % QR_EC_CYCLE.length;
   loadAgentQR();
 });
-$('#btnProbeAgent').addEventListener('click', async () => {
+/**
+ * 探测 Agent。
+ * @param {boolean} rebuild 为 true 时先让后端重建隧道（应对拔插 USB 后 devid 变化）
+ */
+async function probeAgent(rebuild) {
   try {
-    const d = await api('/api/device/agent' + (state.udid ? '?udid=' + encodeURIComponent(state.udid) : ''));
+    const qs = state.udid ? ('?udid=' + encodeURIComponent(state.udid)) : '';
+    if (rebuild) {
+      // 让后端丢掉旧隧道与 devid 缓存，再探测
+      try {
+        await api('/api/device/reset-tunnel' + qs, { method: 'POST' });
+      } catch (_) { /* 旧后端可能没有这个接口，忽略 */ }
+    }
+    const d = await api('/api/device/agent' + qs);
     state.agent = d;
     renderAgentKv(d);
-    toast(d.running ? 'Agent 在线' : 'Agent 未响应', d.running ? 'ok' : 'err');
-  } catch (e) { toast('探测失败: ' + e.message, 'err'); }
-});
+    if (d.running) {
+      toast(`Agent 在线 v${d.info?.version || '?'} · ${d.info?.contacts ?? 0} 条`, 'ok');
+    } else {
+      toast('Agent 未响应，请在手机上打开 App', 'err');
+    }
+    return d;
+  } catch (e) {
+    toast('探测失败: ' + e.message, 'err');
+    return null;
+  }
+}
+
+$('#btnProbeAgent').addEventListener('click', () => probeAgent(true));
 
 $('#btnRestartDevice').addEventListener('click', async () => {
   if (!confirm('将通过 USB 重启设备，确定继续？')) return;
