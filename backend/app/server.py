@@ -665,6 +665,21 @@ def agent_qr_info(url: str | None = None, ec: str = "M"):
     }
 
 
+@app.post("/api/device/reset-tunnel")
+def reset_tunnel(udid: str | None = None):
+    """丢弃隧道与 devid 缓存，下次探测会重新向 usbmuxd 查询。
+
+    拔插 USB 后 devid 会变，旧隧道指向失效设备 —— 用户点「重新探测」
+    时先调这里，能立刻恢复。
+    """
+    try:
+        device.drop_tunnel()
+        device._devid_cache.clear()
+        return {"ok": True, "cleared": True}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
 @app.get("/api/device/agent")
 def agent_probe(udid: str | None = None):
     info = device.ping_agent(udid)
