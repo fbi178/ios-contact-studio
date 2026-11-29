@@ -658,6 +658,8 @@ def agent_qr_info(url: str | None = None, ec: str = "M"):
         raise HTTPException(400, f"生成失败: {e}")
     return {
         "url": target,
+        "filename": target.rsplit("/", 1)[-1] or AGENT_IPA_NAME,
+        "extension": (target.rsplit(".", 1)[-1] if "." in target else "").lower(),
         "version": qr.version,
         "size": qr.size,
         "mask": qr.mask,
