@@ -33,6 +33,9 @@ typedef void (^CSStatusHandler)(NSMutableDictionary *out);
 /// 追加一条日志（同时写 NSLog 与 /var/mobile/Documents/ContactStudioAgent.log）
 - (void)addLog:(NSString *)line;
 
+/// 服务是否在监听（供心跳自愈判断）
+@property (nonatomic, readonly) BOOL running;
+
 @end
 
 NS_ASSUME_NONNULL_END
