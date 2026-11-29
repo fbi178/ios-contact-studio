@@ -30,7 +30,7 @@ def check(name, cond, detail=""):
 
 
 def main():
-    tipa = r"D:\AI\ios通讯录工具\dist-ios\ContactStudioAgent.tipa"
+    tipa = r"D:\AI\ios通讯录工具\dist-ios\ContactStudioAgent.ipa"
     z = zipfile.ZipFile(tipa)
     names = z.namelist()
 
