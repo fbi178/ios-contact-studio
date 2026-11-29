@@ -23,7 +23,7 @@ static const NSInteger kMaxHeaderBytes = 64 * 1024;
 @property (nonatomic, assign) int listenFD;
 @property (nonatomic, strong) dispatch_queue_t acceptQueue;
 @property (nonatomic, strong) dispatch_queue_t workQueue;
-@property (nonatomic, assign) BOOL running;
+@property (nonatomic, assign, readwrite) BOOL running;
 @property (nonatomic, strong) NSMutableArray<NSString *> *logs;
 @property (nonatomic, strong) NSLock *logLock;
 @property (nonatomic, copy, nullable) CSStatusHandler statusProvider;
