@@ -50,7 +50,7 @@ def parse_superblob(sig: bytes):
 
 
 def main():
-    tipa = r"D:\AI\ios通讯录工具\dist-ios\ContactStudioAgent.tipa"
+    tipa = r"D:\AI\ios通讯录工具\dist-ios\ContactStudioAgent.ipa"
     member = "Payload/ContactStudioAgent.app/ContactStudioAgent"
     blob = load_binary(tipa, member)
     print(f"二进制: {len(blob)} B")
