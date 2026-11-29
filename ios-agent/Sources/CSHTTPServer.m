@@ -10,6 +10,7 @@
 #import "CSAddressBook.h"
 #import "CSSegmentDB.h"
 #import "CSContactGenerator.h"
+#import "CSVersion.h"
 
 #import <sys/socket.h>
 #import <netinet/in.h>
@@ -285,7 +286,10 @@ static BOOL CSRecvAll(int fd, void *buf, size_t n) {
         [self sendJSON:fd status:200 body:@{
             @"ok": @YES,
             @"app": @"ContactStudioAgent",
-            @"version": @(1.1),
+            @"version": CSAppVersion,
+            @"build": CSAppBuild,
+            @"versionFull": CSAppVersionFull,
+            @"buildDate": @(__DATE__),
             @"contacts": @(n),
             @"port": @(self.port),
             // 设备端生成能力
