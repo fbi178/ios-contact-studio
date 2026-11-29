@@ -13,14 +13,20 @@
 #import "CSSegmentDB.h"
 #import "CSAddressBook.h"
 #import "CSHTTPServer.h"
+#import "CSVersion.h"
 
-@interface CSGenerateViewController () <UIPickerViewDataSource, UIPickerViewDelegate>
+@interface CSGenerateViewController () <UIPickerViewDataSource, UIPickerViewDelegate,
+                                        UISearchBarDelegate>
 
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UILabel *statLabel;
+@property (nonatomic, strong) UILabel *versionLabel;
+@property (nonatomic, strong) UISearchBar *searchBar;
 @property (nonatomic, strong) UIPickerView *regionPicker;
-@property (nonatomic, strong) NSArray<NSString *> *regions;
+@property (nonatomic, strong) NSArray<NSString *> *allRegions;   // 全部
+@property (nonatomic, strong) NSArray<NSString *> *regions;      // 过滤后
 @property (nonatomic, strong) NSDictionary<NSString *, NSString *> *regionNames;
+@property (nonatomic, strong) NSDictionary<NSString *, NSString *> *regionNamesEn;
 @property (nonatomic, strong) NSArray<NSString *> *hotRegions;
 @property (nonatomic, strong) UITextField *countField;
 @property (nonatomic, strong) UISlider *countSlider;
@@ -45,18 +51,18 @@
     [self refreshStats];
 }
 
-/// 加载地区列表、中文名、热门列表
+/// 加载地区列表、中英文名、热门列表
 - (void)loadRegionData {
     CSSegmentDB *seg = [CSSegmentDB shared];
     if (!seg.loaded) [seg load];
 
-    self.regions = [seg allRegions];
-    if (!self.regions.count) self.regions = @[@"CN"];
+    self.allRegions = [seg allRegions];
+    if (!self.allRegions.count) self.allRegions = @[@"CN"];
+    self.regions = self.allRegions;
 
-    // 中文名映射：来自 names.json 的 regionLang 之外的 countryNames
     self.regionNames = [seg countryNames] ?: @{};
+    self.regionNamesEn = [seg countryNamesEn] ?: @{};
 
-    // 热门列表：与 PC 端一致的 20 国
     self.hotRegions = [seg hotRegions];
     if (!self.hotRegions.count) {
         self.hotRegions = @[@"CN", @"US", @"GB", @"JP", @"KR", @"DE", @"FR",
@@ -87,6 +93,17 @@
     [self.scroll addSubview:self.statLabel];
     y += 44;
 
+    // ---- 版本号 ----
+    self.versionLabel = [[UILabel alloc] initWithFrame:CGRectMake(pad, y, cw, 16)];
+    self.versionLabel.text = [NSString stringWithFormat:@"%@ · 构建于 %@",
+                              CSAppVersionFull, @(__DATE__)];
+    self.versionLabel.font = [UIFont monospacedSystemFontOfSize:9
+                                                         weight:UIFontWeightRegular];
+    self.versionLabel.textColor = [UIColor tertiaryLabelColor];
+    self.versionLabel.textAlignment = NSTextAlignmentRight;
+    [self.scroll addSubview:self.versionLabel];
+    y += 20;
+
     // ---- 一键热门（放在最显眼位置）----
     self.hotButton = [self makeRaisedButton:@"🔥 一键生成热门 20 国"
                                      y:y width:cw pad:pad
@@ -101,6 +118,19 @@
     hotHint.textColor = [UIColor tertiaryLabelColor];
     [self.scroll addSubview:hotHint];
     y += 82;
+
+    // ---- 搜索 ----
+    [self addLabel:@"搜索国家/地区" y:y];
+    y += 24;
+
+    self.searchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(pad, y, cw, 44)];
+    self.searchBar.delegate = self;
+    self.searchBar.placeholder = @"中文 / 英文 / 代码 / 区号，如 中国、Japan、JP、+81";
+    self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
+    self.searchBar.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+    self.searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
+    [self.scroll addSubview:self.searchBar];
+    y += 50;
 
     // ---- 地区 ----
     [self addLabel:@"国家/地区" y:y];
@@ -448,12 +478,86 @@ forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
 }
 
 - (void)refreshStats {
-    CSContactGenerator *g = [CSContactGenerator shared];
-    CSSegmentDB *s = [CSSegmentDB shared];
-    self.statLabel.text = [NSString stringWithFormat:
-        @"号段库 %ld 国 · 姓名库 %ld 语种\n邮箱组合 %ld · 公司组合 %ld",
-        (long)s.countryCount, (long)g.languageCount,
-        (long)g.emailComboCount, (long)g.companyComboCount];
+    [self updateRegionCountHint];
+}
+
+#pragma mark - 搜索过滤
+
+- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
+    [self applyFilter:searchText];
+}
+
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
+    [searchBar resignFirstResponder];
+}
+
+- (void)searchBarCancelButtonClicked:(UISearchBar *)searchBar {
+    searchBar.text = @"";
+    [self applyFilter:@""];
+    [searchBar resignFirstResponder];
+}
+
+/// 多字段匹配：中文名、英文名、地区码、国际区号
+- (void)applyFilter:(NSString *)text {
+    NSString *q = [text stringByTrimmingCharactersInSet:
+                   [NSCharacterSet whitespaceCharacterSet]];
+    if (q.length == 0) {
+        self.regions = self.allRegions;
+    } else {
+        NSString *ql = [q lowercaseString];
+        // 去掉前导 + 便于匹配区号
+        NSString *qNum = [ql hasPrefix:@"+"] ? [ql substringFromIndex:1] : ql;
+
+        NSMutableArray *hits = [NSMutableArray array];
+        CSSegmentDB *seg = [CSSegmentDB shared];
+        for (NSString *r in self.allRegions) {
+            NSString *cn = self.regionNames[r] ?: @"";
+            NSString *en = self.regionNamesEn[r] ?: @"";
+
+            // 1. 中文名包含
+            if (cn.length && [cn containsString:q]) {
+                [hits addObject:r]; continue;
+            }
+            // 2. 英文名包含（忽略大小写）
+            if (en.length && [[en lowercaseString] containsString:ql]) {
+                [hits addObject:r]; continue;
+            }
+            // 3. 地区码完全匹配或前缀
+            if ([[r lowercaseString] hasPrefix:ql]) {
+                [hits addObject:r]; continue;
+            }
+            // 4. 国际区号匹配
+            NSInteger cc = [seg countryCodeForRegion:r];
+            NSString *ccs = [NSString stringWithFormat:@"%ld", (long)cc];
+            if (qNum.length && [ccs hasPrefix:qNum]) {
+                [hits addObject:r]; continue;
+            }
+        }
+        self.regions = hits;
+    }
+
+    [self.regionPicker reloadAllComponents];
+    if (self.regions.count) {
+        [self.regionPicker selectRow:0 inComponent:0 animated:NO];
+    }
+    [self updateRegionCountHint];
+}
+
+- (void)updateRegionCountHint {
+    NSUInteger total = self.allRegions.count;
+    NSUInteger shown = self.regions.count;
+    if (shown == total) {
+        self.statLabel.text = [NSString stringWithFormat:
+            @"号段库 %ld 国 · 姓名库 %ld 语种\n邮箱组合 %ld · 公司组合 %ld",
+            (long)[CSSegmentDB shared].countryCount,
+            (long)[CSContactGenerator shared].languageCount,
+            (long)[CSContactGenerator shared].emailComboCount,
+            (long)[CSContactGenerator shared].companyComboCount];
+    } else {
+        self.statLabel.text = [NSString stringWithFormat:
+            @"筛选出 %lu / %lu 个国家/地区\n继续输入可缩小范围",
+            (unsigned long)shown, (unsigned long)total];
+    }
 }
 
 #pragma mark - Picker
