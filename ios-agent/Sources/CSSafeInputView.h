@@ -1,47 +1,55 @@
 //
 //  CSSafeInputView.h
-//  自定义键盘 —— 绕开系统键盘的 CoreImage 崩溃
+//  自定义输入面板 —— 彻底绕开系统键盘
 //
-//  背景：iPhone10,3 / iOS 16.7.15 上，点输入框弹出系统键盘时，
-//  候选栏按钮 TUICandidateArrowButton 会走
+//  背景：iPhone10,3 / iOS 16.7.15 上，只要 UITextField 成为第一响应者，
+//  系统就会加载 UIKeyboard，其候选栏箭头按钮走
 //      CUIShapeEffectStack → CIContext → CI::GLContext
-//  创建 OpenGL ES 上下文（iOS 16 已废弃该 API），在 A11 上直接
-//  EXC_BAD_ACCESS / SIGSEGV。7 次崩溃日志栈完全一致。
+//  创建已废弃的 OpenGL ES 上下文，在 A11 上直接 SIGSEGV。
 //
-//  解法：给 UITextField 设置 inputView 为本类实例，系统就不再加载
-//  UIKeyboard，也就不会走到崩溃路径。功能等价。
+//  实测：给 field 设 inputView 无效 —— becomeFirstResponder 仍会
+//  触发 reloadInputViews → UIKeyboardImpl setDelegate:force:，
+//  崩溃链照旧（崩溃日志 84 帧可证）。
+//
+//  最终方案：输入框 userInteractionEnabled = NO，永不成为第一响应者；
+//  点击时弹出本面板，由面板直接改写 field.text。系统键盘零加载。
 //
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
 typedef NS_ENUM(NSInteger, CSSafeInputMode) {
-    CSSafeInputModeAlpha = 0,   // A-Z + 0-9 + 符号
-    CSSafeInputModeNumeric = 1, // 0-9
+    CSSafeInputModeAlpha = 0,   // 字母 + 数字 + 符号
+    CSSafeInputModeNumeric = 1, // 纯数字
 };
 
 @class CSSafeInputView;
 
 @protocol CSSafeInputViewDelegate <NSObject>
-/// 用户按下一个字符
 - (void)safeInputView:(CSSafeInputView *)view didInputText:(NSString *)text;
-/// 用户按删除
 - (void)safeInputViewDidDelete:(CSSafeInputView *)view;
-/// 用户按完成
+/// 面板收起（点完成 / 点遮罩）
 - (void)safeInputViewDidFinish:(CSSafeInputView *)view;
 @end
 
 @interface CSSafeInputView : UIView
 
 - (instancetype)initWithMode:(CSSafeInputMode)mode;
+
 @property (nonatomic, weak, nullable) id<CSSafeInputViewDelegate> delegate;
 @property (nonatomic, assign) CSSafeInputMode mode;
 
-/// 便捷：把一个 UITextField 的输入源换成本键盘
-/// （自动设置 inputView 与 inputAccessoryView，并接管代理）
+/// 把输入框改成「只读 + 点击弹面板」模式。
+/// 返回值交给调用方保存，点击输入框时调 presentInView: 弹出。
 + (instancetype)attachToTextField:(UITextField *)field
                              mode:(CSSafeInputMode)mode
                          delegate:(id<CSSafeInputViewDelegate>)delegate;
+
+/// 从底部弹出面板
+- (void)presentInView:(UIView *)host;
+
+/// 收起面板
+- (void)dismiss;
 
 @end
 
