@@ -26,6 +26,7 @@
 // 搜索框：不用 UISearchBar —— 它内部会强制弹出系统键盘，
 // 在 iPhone10,3 / iOS 16.7.15 上会崩（CoreImage GLContext）。
 @property (nonatomic, strong) UITextField *searchField;
+@property (nonatomic, strong) CSSafeInputView *searchInput;
 @property (nonatomic, strong) UIButton *searchClearBtn;
 @property (nonatomic, strong) UIPickerView *regionPicker;
 @property (nonatomic, strong) NSArray<NSString *> *allRegions;   // 全部
@@ -34,6 +35,7 @@
 @property (nonatomic, strong) NSDictionary<NSString *, NSString *> *regionNamesEn;
 @property (nonatomic, strong) NSArray<NSString *> *hotRegions;
 @property (nonatomic, strong) UITextField *countField;
+@property (nonatomic, strong) CSSafeInputView *countInput;
 @property (nonatomic, strong) UISlider *countSlider;
 @property (nonatomic, strong) UISwitch *emailSwitch;
 @property (nonatomic, strong) UISwitch *companySwitch;
@@ -143,15 +145,20 @@
     self.searchField.autocorrectionType = UITextAutocorrectionTypeNo;
     self.searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
     self.searchField.clearButtonMode = UITextFieldViewModeNever;
-    self.searchField.delegate = self;
-    [self.searchField addTarget:self action:@selector(searchTextChanged:)
-               forControlEvents:UIControlEventEditingChanged];
+    // 不设 delegate —— 输入框不参与系统文本交互
     [searchBox addSubview:self.searchField];
 
-    // 自定义键盘（字母数字）
-    [CSSafeInputView attachToTextField:self.searchField
-                                  mode:CSSafeInputModeAlpha
-                              delegate:self];
+    // 输入框设为不可交互，点击时由 searchBox 的 tap 手势弹出面板。
+    // 这样 UITextField 永不 becomeFirstResponder，系统键盘零加载。
+    self.searchInput = [CSSafeInputView attachToTextField:self.searchField
+                                                     mode:CSSafeInputModeAlpha
+                                                 delegate:self];
+    self.searchField.userInteractionEnabled = NO;
+
+    UITapGestureRecognizer *searchTap =
+        [[UITapGestureRecognizer alloc] initWithTarget:self
+                                                action:@selector(openSearchInput)];
+    [searchBox addGestureRecognizer:searchTap];
 
     self.searchClearBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     self.searchClearBtn.frame = CGRectMake(cw - clearW - 4, 4, clearW, 34);
@@ -198,12 +205,17 @@
     self.countField.textAlignment = NSTextAlignmentCenter;
     self.countField.font = [UIFont monospacedDigitSystemFontOfSize:16
                                                             weight:UIFontWeightMedium];
-    [self.countField addTarget:self action:@selector(countChanged)
-              forControlEvents:UIControlEventEditingChanged];
     [self.scroll addSubview:self.countField];
-    [CSSafeInputView attachToTextField:self.countField
-                                  mode:CSSafeInputModeNumeric
-                              delegate:self];
+
+    // 数量框同理：只读 + 点弹面板（文本变化由 syncFromField 处理）
+    self.countInput = [CSSafeInputView attachToTextField:self.countField
+                                                    mode:CSSafeInputModeNumeric
+                                                delegate:self];
+    self.countField.userInteractionEnabled = NO;
+    UITapGestureRecognizer *countTap =
+        [[UITapGestureRecognizer alloc] initWithTarget:self
+                                                action:@selector(openCountInput)];
+    [self.countField addGestureRecognizer:countTap];
 
     self.countSlider = [[UISlider alloc] initWithFrame:CGRectMake(pad + 110, y,
                                                                  cw - 110, 34)];
@@ -518,51 +530,62 @@ forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
 
 #pragma mark - 搜索过滤
 
-- (void)searchTextChanged:(UITextField *)tf {
-    [self applyFilter:tf.text ?: @""];
-}
-
 - (void)clearSearch {
     self.searchField.text = @"";
     [self applyFilter:@""];
-    [self.searchField resignFirstResponder];
+    // 输入框永不成为第一响应者，无需 resign
 }
 
-#pragma mark - CSSafeInputViewDelegate（自定义键盘）
+#pragma mark - 自定义输入面板
+
+- (void)openSearchInput {
+    [self.searchInput presentInView:self.navigationController.view ?: self.view];
+}
+
+- (void)openCountInput {
+    [self.countInput presentInView:self.navigationController.view ?: self.view];
+}
+
+/// 面板归属：返回该面板正在编辑的输入框
+- (UITextField *)fieldForPanel:(CSSafeInputView *)panel {
+    if (panel == self.searchInput) return self.searchField;
+    if (panel == self.countInput) return self.countField;
+    return nil;
+}
+
+#pragma mark - CSSafeInputViewDelegate
 
 - (void)safeInputView:(CSSafeInputView *)view didInputText:(NSString *)text {
-    UITextField *tf = [self fieldForInputView:view];
+    UITextField *tf = [self fieldForPanel:view];
     if (!tf) return;
     tf.text = [(tf.text ?: @"") stringByAppendingString:text];
-    [self handleFieldEdit:tf];
+    [self syncFromField:tf];
 }
 
 - (void)safeInputViewDidDelete:(CSSafeInputView *)view {
-    UITextField *tf = [self fieldForInputView:view];
+    UITextField *tf = [self fieldForPanel:view];
     if (!tf) return;
     NSString *t = tf.text ?: @"";
     if (t.length > 0) {
         tf.text = [t substringToIndex:t.length - 1];
-        [self handleFieldEdit:tf];
+        [self syncFromField:tf];
     }
 }
 
 - (void)safeInputViewDidFinish:(CSSafeInputView *)view {
-    [self.view endEditing:YES];
+    // 面板收起时把结果同步给业务逻辑
+    UITextField *tf = [self fieldForPanel:view];
+    if (tf) [self syncFromField:tf];
 }
 
-/// 找出是哪个输入框在用这个键盘
-- (UITextField *)fieldForInputView:(CSSafeInputView *)view {
-    if (self.searchField.inputView == view) return self.searchField;
-    if (self.countField.inputView == view) return self.countField;
-    return nil;
-}
-
-- (void)handleFieldEdit:(UITextField *)tf {
+/// 输入框内容变化后同步到业务状态
+- (void)syncFromField:(UITextField *)tf {
     if (tf == self.searchField) {
         [self applyFilter:tf.text ?: @""];
     } else if (tf == self.countField) {
-        [self countChanged];
+        NSInteger v = [tf.text integerValue];
+        v = MAX(1, MIN(v, 2000));
+        self.countSlider.value = (float)v;
     }
 }
 
