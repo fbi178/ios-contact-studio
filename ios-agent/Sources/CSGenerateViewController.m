@@ -14,14 +14,19 @@
 #import "CSAddressBook.h"
 #import "CSHTTPServer.h"
 #import "CSVersion.h"
+#import "CSSafeInputView.h"
 
 @interface CSGenerateViewController () <UIPickerViewDataSource, UIPickerViewDelegate,
-                                        UISearchBarDelegate>
+                                        UITextFieldDelegate,
+                                        CSSafeInputViewDelegate>
 
 @property (nonatomic, strong) UIScrollView *scroll;
 @property (nonatomic, strong) UILabel *statLabel;
 @property (nonatomic, strong) UILabel *versionLabel;
-@property (nonatomic, strong) UISearchBar *searchBar;
+// 搜索框：不用 UISearchBar —— 它内部会强制弹出系统键盘，
+// 在 iPhone10,3 / iOS 16.7.15 上会崩（CoreImage GLContext）。
+@property (nonatomic, strong) UITextField *searchField;
+@property (nonatomic, strong) UIButton *searchClearBtn;
 @property (nonatomic, strong) UIPickerView *regionPicker;
 @property (nonatomic, strong) NSArray<NSString *> *allRegions;   // 全部
 @property (nonatomic, strong) NSArray<NSString *> *regions;      // 过滤后
@@ -123,13 +128,39 @@
     [self addLabel:@"搜索国家/地区" y:y];
     y += 24;
 
-    self.searchBar = [[UISearchBar alloc] initWithFrame:CGRectMake(pad, y, cw, 44)];
-    self.searchBar.delegate = self;
-    self.searchBar.placeholder = @"中文 / 英文 / 代码 / 区号，如 中国、Japan、JP、+81";
-    self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
-    self.searchBar.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
-    self.searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
-    [self.scroll addSubview:self.searchBar];
+    // 用 UITextField + 自定义键盘，不用 UISearchBar。
+    // 系统键盘在 iPhone10,3 / iOS 16.7.15 上必崩（见 CSSafeInputView.h 注释）。
+    UIView *searchBox = [[UIView alloc] initWithFrame:CGRectMake(pad, y, cw, 42)];
+    searchBox.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    searchBox.layer.cornerRadius = 10;
+    [self.scroll addSubview:searchBox];
+
+    CGFloat clearW = 34;
+    self.searchField = [[UITextField alloc] initWithFrame:
+        CGRectMake(12, 0, cw - clearW - 16, 42)];
+    self.searchField.placeholder = @"中文 / 英文 / 代码 / 区号，如 中国、Japan、JP、+81";
+    self.searchField.font = [UIFont systemFontOfSize:14];
+    self.searchField.autocorrectionType = UITextAutocorrectionTypeNo;
+    self.searchField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    self.searchField.clearButtonMode = UITextFieldViewModeNever;
+    self.searchField.delegate = self;
+    [self.searchField addTarget:self action:@selector(searchTextChanged:)
+               forControlEvents:UIControlEventEditingChanged];
+    [searchBox addSubview:self.searchField];
+
+    // 自定义键盘（字母数字）
+    [CSSafeInputView attachToTextField:self.searchField
+                                  mode:CSSafeInputModeAlpha
+                              delegate:self];
+
+    self.searchClearBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.searchClearBtn.frame = CGRectMake(cw - clearW - 4, 4, clearW, 34);
+    [self.searchClearBtn setTitle:@"✕" forState:UIControlStateNormal];
+    self.searchClearBtn.titleLabel.font = [UIFont systemFontOfSize:15];
+    self.searchClearBtn.tintColor = [UIColor secondaryLabelColor];
+    [self.searchClearBtn addTarget:self action:@selector(clearSearch)
+                  forControlEvents:UIControlEventTouchUpInside];
+    [searchBox addSubview:self.searchClearBtn];
     y += 50;
 
     // ---- 地区 ----
@@ -161,6 +192,7 @@
 
     self.countField = [[UITextField alloc] initWithFrame:CGRectMake(pad, y, 100, 34)];
     self.countField.borderStyle = UITextBorderStyleRoundedRect;
+    // 不用系统数字键盘：同样会走 CoreImage 崩溃路径
     self.countField.keyboardType = UIKeyboardTypeNumberPad;
     self.countField.text = @"100";
     self.countField.textAlignment = NSTextAlignmentCenter;
@@ -169,6 +201,9 @@
     [self.countField addTarget:self action:@selector(countChanged)
               forControlEvents:UIControlEventEditingChanged];
     [self.scroll addSubview:self.countField];
+    [CSSafeInputView attachToTextField:self.countField
+                                  mode:CSSafeInputModeNumeric
+                              delegate:self];
 
     self.countSlider = [[UISlider alloc] initWithFrame:CGRectMake(pad + 110, y,
                                                                  cw - 110, 34)];
@@ -483,18 +518,52 @@ forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside |
 
 #pragma mark - 搜索过滤
 
-- (void)searchBar:(UISearchBar *)searchBar textDidChange:(NSString *)searchText {
-    [self applyFilter:searchText];
+- (void)searchTextChanged:(UITextField *)tf {
+    [self applyFilter:tf.text ?: @""];
 }
 
-- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
-    [searchBar resignFirstResponder];
-}
-
-- (void)searchBarCancelButtonClicked:(UISearchBar *)searchBar {
-    searchBar.text = @"";
+- (void)clearSearch {
+    self.searchField.text = @"";
     [self applyFilter:@""];
-    [searchBar resignFirstResponder];
+    [self.searchField resignFirstResponder];
+}
+
+#pragma mark - CSSafeInputViewDelegate（自定义键盘）
+
+- (void)safeInputView:(CSSafeInputView *)view didInputText:(NSString *)text {
+    UITextField *tf = [self fieldForInputView:view];
+    if (!tf) return;
+    tf.text = [(tf.text ?: @"") stringByAppendingString:text];
+    [self handleFieldEdit:tf];
+}
+
+- (void)safeInputViewDidDelete:(CSSafeInputView *)view {
+    UITextField *tf = [self fieldForInputView:view];
+    if (!tf) return;
+    NSString *t = tf.text ?: @"";
+    if (t.length > 0) {
+        tf.text = [t substringToIndex:t.length - 1];
+        [self handleFieldEdit:tf];
+    }
+}
+
+- (void)safeInputViewDidFinish:(CSSafeInputView *)view {
+    [self.view endEditing:YES];
+}
+
+/// 找出是哪个输入框在用这个键盘
+- (UITextField *)fieldForInputView:(CSSafeInputView *)view {
+    if (self.searchField.inputView == view) return self.searchField;
+    if (self.countField.inputView == view) return self.countField;
+    return nil;
+}
+
+- (void)handleFieldEdit:(UITextField *)tf {
+    if (tf == self.searchField) {
+        [self applyFilter:tf.text ?: @""];
+    } else if (tf == self.countField) {
+        [self countChanged];
+    }
 }
 
 /// 多字段匹配：中文名、英文名、地区码、国际区号
