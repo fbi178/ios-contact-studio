@@ -20,7 +20,10 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    // 标题只保留导航栏这一处，避免与页内手绘标题重复
     self.title = @"通讯录工坊";
+    self.navigationController.navigationBar.prefersLargeTitles = YES;
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.view.backgroundColor = [UIColor systemBackgroundColor];
 
     [[CSHTTPServer shared] addLog:@"VC viewDidLoad: buildUI 开始"];
@@ -54,13 +57,9 @@
 
 - (void)buildUI {
     CGFloat w = self.view.bounds.size.width;
-    CGFloat y = 16;
-
-    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(20, y, w - 40, 44)];
-    title.text = @"通讯录工坊 · 设备端";
-    title.font = [UIFont boldSystemFontOfSize:24];
-    [self.view addSubview:title];
-    y += 52;
+    // 页内不再画标题 —— 导航栏已有「通讯录工坊」。
+    // 原先这里还有个 24pt 的手绘标题，与大标题叠在一起重复显示。
+    CGFloat y = 12;
 
     self.stateLabel = [[UILabel alloc] initWithFrame:CGRectMake(20, y, w - 40, 24)];
     self.stateLabel.font = [UIFont systemFontOfSize:15];
