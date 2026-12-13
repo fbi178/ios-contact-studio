@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F11111111111111111111111 /* CSSafeInputView.h in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000000000 /* CSSafeInputView.h */; };
+		F21111111111111111111111 /* CSSafeInputView.m in Sources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000000 /* CSSafeInputView.m */; };
 		E11111111111111111111111 /* CSVersion.h in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000000 /* CSVersion.h */; };
 		E21111111111111111111111 /* CSVersion.m in Sources */ = {isa = PBXBuildFile; fileRef = E20000000000000000000000 /* CSVersion.m */; };
 		D20000000000000000000001 /* AppIcon1024x1024.png in Resources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000001 /* AppIcon1024x1024.png */; };
@@ -39,6 +41,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F10000000000000000000000 /* CSSafeInputView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSSafeInputView.h; sourceTree = "<group>"; };
+		F20000000000000000000000 /* CSSafeInputView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSSafeInputView.m; sourceTree = "<group>"; };
 		E10000000000000000000000 /* CSVersion.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CSVersion.h; sourceTree = "<group>"; };
 		E20000000000000000000000 /* CSVersion.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = CSVersion.m; sourceTree = "<group>"; };
 		D10000000000000000000001 /* AppIcon1024x1024.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "Resources/icons/AppIcon1024x1024.png"; sourceTree = SOURCE_ROOT; };
@@ -121,6 +125,8 @@
 				C60000000000000000000000 /* CSGenerateViewController.m */,
 				E10000000000000000000000 /* CSVersion.h */,
 				E20000000000000000000000 /* CSVersion.m */,
+				F10000000000000000000000 /* CSSafeInputView.h */,
+				F20000000000000000000000 /* CSSafeInputView.m */,
 				A200000000000000000000E /* agent.entitlements */,
 			
 			
@@ -236,6 +242,7 @@
 				C2000000000000000004 /* CSContactGenerator.m in Sources */,
 				C61111111111111111111111 /* CSGenerateViewController.m in Sources */,
 				E21111111111111111111111 /* CSVersion.m in Sources */,
+				F21111111111111111111111 /* CSSafeInputView.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
